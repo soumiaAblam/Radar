@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ensureDemoSession, supabase } from '../../lib/supabase'
 import { parseDriveFolder } from '../../lib/contentManagement'
+import ContentIcon from './ContentIcon'
 
-type Source = { folder_id:string; folder_name:string; last_synced_at:string | null }
+export type DriveSource = { folder_id:string; folder_name:string; display_name:string | null; last_synced_at:string | null }
+type Source = DriveSource
 type Status = { sources:Source[] }
 type SyncResult = { imported:number; skipped:number }
 
@@ -24,11 +26,12 @@ async function invoke(body: object) {
   return data
 }
 
-export default function DrivePanel({ accountId, available, onSynced }: { accountId:string; available:boolean; onSynced:() => Promise<void> }) {
+export default function DrivePanel({ accountId, available, onSynced, onSourcesChange }: { accountId:string; available:boolean; onSynced:() => Promise<void>; onSourcesChange:(sources:DriveSource[]) => void }) {
   const [status, setStatus] = useState<Status>({ sources:[] })
-  const [message, setMessage] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [showFolder, setShowFolder] = useState(false), [folder, setFolder] = useState('')
-  const refresh = useCallback(async () => { const result = await invoke({ action:'status', accountId }) as Status; setStatus(result) }, [accountId])
-  useEffect(() => { if (!available) return; let active = true; void invoke({ action:'status', accountId }).then((result) => { if (active) setStatus(result as Status) }).catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : 'No se pudieron cargar las carpetas vinculadas.') }); return () => { active = false } }, [accountId, available])
+  const [message, setMessage] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [showFolder, setShowFolder] = useState(false), [folder, setFolder] = useState(''), [name, setName] = useState('')
+  const [renaming, setRenaming] = useState<string | null>(null), [renameValue, setRenameValue] = useState('')
+  const refresh = useCallback(async () => { const result = await invoke({ action:'status', accountId }) as Status; setStatus(result); onSourcesChange(result.sources) }, [accountId, onSourcesChange])
+  useEffect(() => { if (!available) return; let active = true; void invoke({ action:'status', accountId }).then((result) => { if (active) { setStatus(result as Status); onSourcesChange((result as Status).sources) } }).catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : 'No se pudieron cargar las carpetas vinculadas.') }); return () => { active = false } }, [accountId, available, onSourcesChange])
   const sync = async (folderId?:string) => {
     const result = await invoke({ action:'sync', accountId, ...(folderId ? { folderId } : {}) }) as SyncResult
     try { await onSynced() } catch { throw new Error('Los vídeos se importaron, pero no se pudo actualizar la pantalla. Recarga la página.') }
@@ -41,8 +44,8 @@ export default function DrivePanel({ accountId, available, onSynced }: { account
     if (!link || link.id === 'root') { setError('Introduce un enlace válido de una carpeta de Google Drive.'); return }
     setBusy(true); setError(''); setMessage('')
     try {
-      await invoke({ action:'link_folder', accountId, folderId:link.id, resourceKey:link.resourceKey })
-      setFolder(''); setShowFolder(false)
+      await invoke({ action:'link_folder', accountId, folderId:link.id, resourceKey:link.resourceKey, displayName:name.trim() })
+      setFolder(''); setName(''); setShowFolder(false)
       await refresh()
       await sync(link.id)
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo importar la carpeta.'); try { await onSynced() } catch { /* Conservamos el error principal. */ } }
@@ -53,10 +56,17 @@ export default function DrivePanel({ accountId, available, onSynced }: { account
     try { await sync() } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo sincronizar.'); try { await onSynced() } catch { /* Conservamos el error principal. */ } }
     finally { setBusy(false) }
   }
+  const rename = async (event:FormEvent, source:Source) => {
+    event.preventDefault(); if (!renameValue.trim()) { setError('Escribe un nombre para la carpeta.'); return }
+    setBusy(true); setError(''); setMessage('')
+    try { await invoke({ action:'rename_folder', accountId, folderId:source.folder_id, displayName:renameValue.trim() }); await refresh(); setRenaming(null); setMessage('Nombre actualizado en RADAR. La carpeta de Google Drive no se ha modificado.') }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo cambiar el nombre.') }
+    finally { setBusy(false) }
+  }
   return <section className="cm-drive-panel" aria-labelledby="drive-panel-title"><div className="cm-drive-panel__heading"><div><h2 id="drive-panel-title">Google Drive</h2><p>Importa vídeos e imágenes desde una carpeta compartida.</p></div></div>
-    <div className="cm-drive-actions"><button type="button" disabled={!available || busy} aria-expanded={showFolder} aria-controls="drive-folder-form" onClick={() => setShowFolder(!showFolder)}>Vincular carpeta de Drive</button><button type="button" disabled={!available || !status.sources.length || busy} className="cm-drive-actions__sync" onClick={() => void syncAll()}>{busy ? 'Importando…' : 'Sincronizar contenido'}</button></div>
-    {showFolder && <form id="drive-folder-form" onSubmit={(event) => void submitFolder(event)} className="cm-drive-folder"><label htmlFor="drive-folder-url">Pega el enlace de la carpeta compartida</label><p id="drive-folder-help">En Google Drive, comparte la carpeta con «Cualquier persona con el enlace». Importaremos los vídeos y las imágenes de la carpeta y sus subcarpetas.</p><div><input id="drive-folder-url" aria-describedby="drive-folder-help" value={folder} onChange={(event) => setFolder(event.target.value)} placeholder="https://drive.google.com/drive/folders/…" autoComplete="off" required /><button type="submit" disabled={busy}>{busy ? 'Importando…' : 'Vincular e importar'}</button></div></form>}
-    {status.sources.length > 0 && <ul className="cm-drive-sources">{status.sources.map((source) => <li key={source.folder_id}><span>▱ {source.folder_name}</span><small>{source.last_synced_at ? `Última sincronización: ${new Date(source.last_synced_at).toLocaleString('es-ES')}` : 'Sin sincronizar'}</small></li>)}</ul>}
+    <div className="cm-drive-actions"><button type="button" disabled={!available || busy} aria-expanded={showFolder} aria-controls="drive-folder-form" onClick={() => setShowFolder(!showFolder)}>{showFolder ? 'Cerrar formulario' : status.sources.length ? '+ Agregar otra carpeta' : '+ Agregar carpeta de Drive'}</button><button type="button" disabled={!available || !status.sources.length || busy} className="cm-drive-actions__sync" onClick={() => void syncAll()}>{busy ? 'Procesando…' : 'Sincronizar todas'}</button></div>
+    {showFolder && <form id="drive-folder-form" onSubmit={(event) => void submitFolder(event)} className="cm-drive-folder"><label htmlFor="drive-folder-name">Nombre para identificarla en RADAR (opcional)</label><input id="drive-folder-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={120} placeholder="Por ejemplo: Eventos de Madrid" /><label htmlFor="drive-folder-url">Enlace de la carpeta compartida</label><p id="drive-folder-help">Puedes agregar carpetas de distintas cuentas. Cada carpeta debe estar compartida con «Cualquier persona con el enlace». Se importan vídeos e imágenes de sus subcarpetas.</p><div><input id="drive-folder-url" aria-describedby="drive-folder-help" value={folder} onChange={(event) => setFolder(event.target.value)} placeholder="https://drive.google.com/drive/folders/…" autoComplete="off" required /><button type="submit" disabled={busy}>{busy ? 'Importando…' : 'Vincular e importar'}</button></div></form>}
+    {status.sources.length > 0 && <div className="cm-drive-source-list"><div className="cm-drive-source-list__heading"><div><h3>Carpetas vinculadas</h3><p>Tu material organizado en un solo lugar</p></div><span className="cm-drive-source-list__count">{status.sources.length} {status.sources.length === 1 ? 'carpeta' : 'carpetas'}</span></div><ul className="cm-drive-sources">{status.sources.map((source) => <li key={source.folder_id}>{renaming === source.folder_id ? <form onSubmit={(event) => void rename(event, source)} className="cm-drive-rename"><label>Nombre de la carpeta<input value={renameValue} maxLength={120} onChange={(event) => setRenameValue(event.target.value)} required /></label><button type="submit" disabled={busy}>Guardar</button><button type="button" disabled={busy} onClick={() => setRenaming(null)}>Cancelar</button></form> : <><div className="cm-drive-source__top"><span className="cm-drive-source__icon" aria-hidden="true"><ContentIcon name="folder" /></span><span className="cm-drive-source__badge">Carpeta Drive</span></div><div className="cm-drive-source__body"><strong>{source.display_name || source.folder_name}</strong>{source.display_name && source.display_name !== source.folder_name && <small>Nombre en Drive: {source.folder_name}</small>}</div><div className="cm-drive-source__footer"><small>{source.last_synced_at ? `Sincronizada: ${new Date(source.last_synced_at).toLocaleString('es-ES')}` : 'Sin sincronizar'}</small><button type="button" disabled={busy} onClick={() => { setError(''); setRenaming(source.folder_id); setRenameValue(source.display_name || source.folder_name) }}>Cambiar nombre</button></div></>}</li>)}</ul></div>}
     {message && <p className="cm-alert cm-alert--success" role="status">{message}</p>}{error && <p className="cm-alert cm-alert--error" role="alert">{error}</p>}
   </section>
 }

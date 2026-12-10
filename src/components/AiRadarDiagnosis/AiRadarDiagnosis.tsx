@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { RadarAccount } from '../../context/AccountContext'
 import { ensureDemoSession, supabase } from '../../lib/supabase'
+import RadarFlipCard from '../RadarFlipCard/RadarFlipCard'
 import './ai-radar-diagnosis.css'
 
 type Diagnosis = {
@@ -108,13 +109,13 @@ function AiRadarDiagnosis({ account, recordsCount }: Props) {
 
       {diagnosis ? (
         <div className="ai-radar__result">
-          <div className="ai-radar__summary"><span className={`ai-radar__quality ai-radar__quality--${diagnosis.dataQuality}`}>{diagnosis.dataQuality === 'ready' ? 'DATOS LISTOS' : diagnosis.dataQuality === 'limited' ? 'MUESTRA LIMITADA' : 'DATOS INSUFICIENTES'}</span><strong>{diagnosis.executiveSummary}</strong><p>{diagnosis.dataNote}</p>{generatedAt && <small>Último análisis: {formatDate(generatedAt)}</small>}</div>
-          <article className="ai-radar__finding"><p>SEÑAL PRINCIPAL</p><h3>{diagnosis.keyFinding.title}</h3><strong>{diagnosis.keyFinding.finding}</strong><small>{diagnosis.keyFinding.evidence}</small></article>
+          <RadarFlipCard title="Resumen del análisis" illustration="analysis"><span>{diagnosis.dataQuality === 'ready' ? 'Datos listos' : diagnosis.dataQuality === 'limited' ? 'Muestra limitada' : 'Datos insuficientes'}</span><span>{diagnosis.executiveSummary}</span><span className="radar-flip__evidence">{diagnosis.dataNote}</span>{generatedAt && <span className="radar-flip__evidence">Último análisis: {formatDate(generatedAt)}</span>}</RadarFlipCard>
+          <RadarFlipCard title={diagnosis.keyFinding.title}><span>{diagnosis.keyFinding.finding}</span><span className="radar-flip__evidence">{diagnosis.keyFinding.evidence}</span></RadarFlipCard>
           <div className="ai-radar__columns">
-            <div><h3>Oportunidades</h3><ul>{diagnosis.opportunities.map((item) => <li key={`${item.title}-${item.evidence}`}><span>{item.priority}</span><strong>{item.title}</strong><p>{item.insight}</p><small>{item.evidence}</small></li>)}</ul></div>
-            <div><h3>Experimentos sugeridos</h3><ol>{diagnosis.experiments.map((item) => <li key={`${item.title}-${item.metric}`}><strong>{item.title}</strong><p>{item.description}</p><small>{item.metric} · {item.expectedSignal}</small></li>)}</ol></div>
+            <div><h3>Oportunidades</h3><div className="ai-radar__flip-list">{diagnosis.opportunities.map((item) => <RadarFlipCard key={`${item.title}-${item.evidence}`} title={item.title}><span>Prioridad {item.priority}</span><span>{item.insight}</span><span className="radar-flip__evidence">{item.evidence}</span></RadarFlipCard>)}</div></div>
+            <div><h3>Experimentos sugeridos</h3><div className="ai-radar__flip-list">{diagnosis.experiments.map((item) => <RadarFlipCard key={`${item.title}-${item.metric}`} title={item.title} illustration="experiment"><span>{item.description}</span><span className="radar-flip__evidence">{item.metric} · {item.expectedSignal}</span></RadarFlipCard>)}</div></div>
           </div>
-          {diagnosis.alerts.length > 0 && <div className="ai-radar__alerts">{diagnosis.alerts.map((alert) => <p key={`${alert.title}-${alert.detail}`} className={alert.severity === 'attention' ? 'attention' : ''}><strong>{alert.title}:</strong> {alert.detail}</p>)}</div>}
+          {diagnosis.alerts.length > 0 && <div className="ai-radar__alerts">{diagnosis.alerts.map((alert) => <RadarFlipCard key={`${alert.title}-${alert.detail}`} title={alert.title} illustration="alert" tone={alert.severity === 'attention' ? 'pink' : undefined}><span>{alert.detail}</span></RadarFlipCard>)}</div>}
         </div>
       ) : !isLoading && recordsCount > 0 && <p className="ai-radar__empty">Genera el primer análisis cuando quieras. Se basará únicamente en las publicaciones y métricas ya sincronizadas.</p>}
     </section>

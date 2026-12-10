@@ -18,15 +18,24 @@ Deno.serve(async (request) => {
   if (!['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'APP_ORIGIN'].every((name) => Deno.env.get(name))) return json(request, { error:'Falta configurar el servicio de importación.' }, 503)
   const user = await userFor(request)
   if (!user) return json(request, { error:'Inicia sesión para usar Drive.' }, 401)
-  let body: { accountId?:string; action?:string; folderId?:string; resourceKey?:string | null }
+  let body: { accountId?:string; action?:string; folderId?:string; resourceKey?:string | null; displayName?:string }
   try { body = await request.json() } catch { return json(request, { error:'Solicitud incorrecta.' }, 400) }
   const accountId = String(body.accountId || '')
   if (!await ownsAccount(user.id, accountId)) return json(request, { error:'Cuenta no disponible.' }, 403)
   try {
     if (body.action === 'status') {
-      const { data: sources, error: sourceError } = await admin().from('drive_sources').select('folder_id,folder_name,last_synced_at').eq('account_id', accountId).order('created_at')
+      const { data: sources, error: sourceError } = await admin().from('drive_sources').select('folder_id,folder_name,display_name,last_synced_at').eq('account_id', accountId).order('created_at')
       if (sourceError) throw new Error('DB_ERROR')
       return json(request, { sources:sources || [] })
+    }
+    if (body.action === 'rename_folder') {
+      const folderId = String(body.folderId || '')
+      const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : ''
+      if (!idPattern.test(folderId) || !displayName || displayName.length > 120) return json(request, { error:'Escribe un nombre de carpeta de hasta 120 caracteres.' }, 400)
+      const { data, error } = await admin().from('drive_sources').update({ display_name:displayName }).eq('account_id', accountId).eq('folder_id', folderId).select('folder_id').maybeSingle()
+      if (error) throw new Error('DB_ERROR')
+      if (!data) return json(request, { error:'Carpeta no encontrada.' }, 404)
+      return json(request, { ok:true })
     }
     const apiKey = Deno.env.get('GOOGLE_DRIVE_API_KEY')
     if (!apiKey) return json(request, { error:'La importación de carpetas aún no está configurada. Contacta con el administrador.' }, 503)
@@ -35,11 +44,13 @@ Deno.serve(async (request) => {
       if (!idPattern.test(folderId) || folderId === 'root') return json(request, { error:'Enlace de carpeta no válido.' }, 400)
       const resourceKey = body.resourceKey || ''
       if (resourceKey && !idPattern.test(resourceKey)) return json(request, { error:'La clave del enlace no es válida. Copia el enlace completo desde Google Drive.' }, 400)
+      const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : ''
+      if (displayName.length > 120) return json(request, { error:'El nombre no puede superar 120 caracteres.' }, 400)
       const url = new URL(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(folderId)}`)
       url.search = new URLSearchParams({ fields:'id,name,mimeType,trashed', supportsAllDrives:'true' }).toString()
       const folder = await publicDriveGet(url, apiKey, resourceKey ? [{ id:folderId, key:resourceKey }] : [])
       if (folder.mimeType !== driveFolder || folder.trashed || !idPattern.test(folder.id)) return json(request, { error:'Selecciona una carpeta de Drive accesible.' }, 400)
-      const { error } = await admin().from('drive_sources').upsert({ account_id:accountId, folder_id:folder.id, folder_name:String(folder.name).slice(0, 200) }, { onConflict:'account_id,folder_id', ignoreDuplicates:true })
+      const { error } = await admin().from('drive_sources').upsert({ account_id:accountId, folder_id:folder.id, folder_name:String(folder.name).slice(0, 200), display_name:displayName || null }, { onConflict:'account_id,folder_id', ignoreDuplicates:true })
       if (error) throw new Error('DB_ERROR')
       if (resourceKey) {
         const { error: keyError } = await admin().from('drive_source_access').upsert({ account_id:accountId, folder_id:folder.id, resource_key_ciphertext:await encrypt(resourceKey, accountId) }, { onConflict:'account_id,folder_id' })
@@ -82,7 +93,7 @@ Deno.serve(async (request) => {
             if ((!file.mimeType?.startsWith('video/') && !file.mimeType?.startsWith('image/')) || seenFiles.has(file.id)) continue
             seenFiles.add(file.id)
             if (seenFiles.size > 3000) throw new Error('TOO_MANY_FILES')
-            const driveMetadata = { drive_folder_id:folder.id, drive_folder_path:folder.path.toWellFormed().slice(0,2000), drive_source_name:file.name.toWellFormed().slice(0,500), drive_file_created_at:file.createdTime || null, drive_sort_order:order++ }
+            const driveMetadata = { drive_root_folder_id:source.folder_id, drive_folder_id:folder.id, drive_folder_path:folder.path.toWellFormed().slice(0,2000), drive_source_name:file.name.toWellFormed().slice(0,500), drive_file_created_at:file.createdTime || null, drive_sort_order:order++ }
             const viewUrl = new URL(`https://drive.google.com/file/d/${file.id}/view`)
             if (file.resourceKey && idPattern.test(file.resourceKey)) viewUrl.searchParams.set('resourcekey', file.resourceKey)
             const { error } = await admin().from('editorial_content').insert({ account_id:accountId, title:file.name.toWellFormed().slice(0,200) || 'Archivo de Drive', drive_url:viewUrl.toString(), drive_file_id:file.id, media_kind:file.mimeType.startsWith('image/') ? 'image' : 'video', ...driveMetadata, status:'pending' })

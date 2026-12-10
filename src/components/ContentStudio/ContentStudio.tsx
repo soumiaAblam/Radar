@@ -2,9 +2,13 @@ import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import { loadContentPosts, saveContentPosts } from '../../lib/contentStudioStorage'
 import { ensureDemoSession, supabase } from '../../lib/supabase'
 import type { ContentObjective, ContentPost, ContentStatus } from '../../types/contentStudio'
+import type { RadarAccount } from '../../context/AccountContext'
+import { defaultSettings, type ContentItem } from '../../lib/contentManagement'
+import TodayContentEditor from '../EditorialAgenda/TodayContentEditor'
 import './content-studio.css'
 
-type ContentStudioProps = { accountId: string, username: string }
+type ContentStudioProps = { account:RadarAccount }
+type PlannedItem = ContentItem & { updated_at:string }
 
 const objectives: Array<{ value: ContentObjective, label: string, icon: string }> = [
   { value: 'sell', label: 'Vender', icon: '↗' }, { value: 'inform', label: 'Informar', icon: 'i' },
@@ -18,20 +22,11 @@ const statusCopy: Record<ContentStatus, { label: string, tone: string }> = {
   published: { label: 'Publicada', tone: 'green' }, error: { label: 'Error de publicación', tone: 'red' },
 }
 
-function nextWednesdayAt1830() {
-  const date = new Date()
-  const offset = (3 - date.getDay() + 7) % 7 || 7
-  date.setDate(date.getDate() + offset)
-  date.setHours(18, 30, 0, 0)
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
-  return local.toISOString().slice(0, 16)
-}
-
 function newPost(): ContentPost {
   const now = new Date().toISOString()
   return {
     id: crypto.randomUUID(), objective: 'engagement', customObjective: '', idea: '', mediaType: 'image', visualName: '', visualPrompt: '',
-    description: '', hashtags: '', cta: '', status: 'draft', scheduledFor: nextWednesdayAt1830(), previousDescriptions: [], createdAt: now, updatedAt: now,
+    description: '', hashtags: '', cta: '', status: 'draft', scheduledFor: '', previousDescriptions: [], createdAt: now, updatedAt: now,
   }
 }
 
@@ -42,15 +37,45 @@ function formatDate(value: string) {
   return new Date(value).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-function ContentStudio({ accountId, username }: ContentStudioProps) {
+function ContentStudio({ account }: ContentStudioProps) {
+  const accountId = account.id, username = account.handle
   const [posts, setPosts] = useState<ContentPost[]>(() => loadContentPosts(accountId))
   const [activeId, setActiveId] = useState<string | null>(null)
   const [filter, setFilter] = useState<'all' | ContentStatus>('all')
   const [message, setMessage] = useState('')
   const [isGeneratingText, setIsGeneratingText] = useState(false)
   const [isGeneratingVisual, setIsGeneratingVisual] = useState(false)
+  const [planned, setPlanned] = useState<PlannedItem[]>([]), [plannedLoading, setPlannedLoading] = useState(false)
+  const [plannedError, setPlannedError] = useState(''), [plannedEditor, setPlannedEditor] = useState<PlannedItem | null>(null)
+  const [zone, setZone] = useState(defaultSettings.timezone), [reloadPlanned, setReloadPlanned] = useState(0)
 
   useEffect(() => { setPosts(loadContentPosts(accountId)); setActiveId(null) }, [accountId])
+  useEffect(() => {
+    let active = true, version = 0
+    const load = async () => {
+      const current = ++version
+      if (account.source !== 'instagram') { setPlanned([]); setPlannedLoading(false); return }
+      setPlannedLoading(true); setPlannedError('')
+      try {
+        await ensureDemoSession()
+        const settings = await supabase.from('content_editorial_settings').select('timezone').eq('account_id', accountId).maybeSingle()
+        if (settings.error) throw settings.error
+        const all:PlannedItem[] = []
+        for (let offset = 0; ; offset += 1000) {
+          const page = await supabase.from('editorial_content').select('id,title,description,notes,drive_url,media_kind,status,scheduled_date,scheduled_time,updated_at').eq('account_id', accountId).eq('status', 'scheduled').order('scheduled_date').order('scheduled_time').order('id').range(offset, offset + 999)
+          if (page.error) throw page.error
+          const entries = (page.data ?? []) as PlannedItem[]; all.push(...entries)
+          if (entries.length < 1000) break
+        }
+        if (active && current === version) { setPlanned(all); setZone(settings.data?.timezone || defaultSettings.timezone) }
+      } catch { if (active && current === version) setPlannedError('No se pudieron cargar los contenidos de la agenda. Comprueba la conexión.') }
+      finally { if (active && current === version) setPlannedLoading(false) }
+    }
+    void load()
+    const refresh = () => { if (document.visibilityState === 'visible') void load() }
+    window.addEventListener('focus', refresh); window.addEventListener('radar:editorial-updated', refresh)
+    return () => { active = false; window.removeEventListener('focus', refresh); window.removeEventListener('radar:editorial-updated', refresh) }
+  }, [accountId, account.source, reloadPlanned])
   useEffect(() => { saveContentPosts(accountId, posts) }, [accountId, posts])
   useEffect(() => {
     const checkDuePosts = () => setPosts((current) => current.map((post) => post.status === 'scheduled' && !post.authorizedAt && post.scheduledFor && new Date(post.scheduledFor) <= new Date()
@@ -119,6 +144,8 @@ function ContentStudio({ accountId, username }: ContentStudioProps) {
     <header className="content-studio__header"><div><p>ESTUDIO DE CONTENIDO</p><h2 id="content-studio-title">Crea y controla tus próximas publicaciones</h2><span>Todo se guarda como borrador. La publicación real requiere tu autorización final.</span></div><button type="button" className="content-studio__create" onClick={createPost}>+ Crear publicación</button></header>
     <div className="content-studio__body">
       <aside className="content-studio__queue" aria-label="Cola de publicaciones">
+        <div className="content-studio__planned"><h3>Desde la agenda</h3><p>Elige un contenido para preparar su publicación.</p>{plannedLoading ? <p role="status">Cargando agenda…</p> : plannedError ? <p role="alert">{plannedError}</p> : planned.length ? <div className="content-studio__planned-list">{planned.map((item) => <button type="button" className="content-studio__planned-item" key={item.id} onClick={() => setPlannedEditor(item)}><strong>{item.title}</strong><small>{item.scheduled_date || 'Sin fecha'}{item.scheduled_time ? ` · ${item.scheduled_time.slice(0,5)}` : ''}</small><span>Preparar publicación ↗</span></button>)}</div> : <p>Los vídeos que coloques en la agenda aparecerán aquí.</p>}</div>
+        <h3 className="content-studio__queue-title">Borradores de este navegador</h3>
         <div className="content-studio__filters"><button type="button" className={filter === 'all' ? 'is-active' : ''} onClick={() => setFilter('all')}>Todas</button>{(Object.keys(statusCopy) as ContentStatus[]).map((status) => <button type="button" className={filter === status ? 'is-active' : ''} onClick={() => setFilter(status)} key={status}>{statusCopy[status].label}</button>)}</div>
         <div className="content-studio__post-list">{visiblePosts.length ? visiblePosts.map((post) => <button type="button" key={post.id} className={post.id === activeId ? 'content-studio__post is-selected' : 'content-studio__post'} onClick={() => setActiveId(post.id)}><span className={`content-studio__status content-studio__status--${statusCopy[post.status].tone}`}>{statusCopy[post.status].label}</span><strong>{post.idea || 'Nueva publicación'}</strong><small>{formatDate(post.scheduledFor || post.updatedAt)}</small>{post.authorizedAt && <em>Autorizada</em>}{post.status === 'published' && <em>Modo local: no enviada</em>}</button>) : <p className="content-studio__empty">Aún no hay publicaciones en la cola. Crea una para empezar.</p>}</div>
       </aside>
@@ -138,12 +165,13 @@ function ContentStudio({ accountId, username }: ContentStudioProps) {
         <label className="content-studio__field">Llamada a la acción<input value={active.cta} onChange={(event) => updateActive({ cta: event.target.value })} placeholder="Por ejemplo: Guarda este post y compártelo." /></label>
         {active.previousDescriptions.length > 0 && <details className="content-studio__versions"><summary>Versiones anteriores ({active.previousDescriptions.length})</summary>{active.previousDescriptions.map((version, index) => <button type="button" key={`${version}-${index}`} onClick={() => updateActive({ description: version })}>Restaurar versión {index + 1}</button>)}</details>}
 
-        <div className="content-studio__step"><span>4</span><div><h3>Programación inteligente</h3><p>Tu audiencia suele estar más activa los miércoles entre las 18:00 y las 20:00.</p></div></div>
-        <div className="content-studio__schedule"><label>Fecha y hora<input type="datetime-local" value={active.scheduledFor} onChange={(event) => updateActive({ scheduledFor: event.target.value })} /></label><button type="button" onClick={() => updateActive({ scheduledFor: nextWednesdayAt1830() })}>Usar recomendación</button></div>
-        <div className="content-studio__actions"><button type="button" onClick={() => setStatus('draft', 'Borrador guardado correctamente.')}>Guardar borrador</button><button type="button" onClick={() => setStatus('review', 'Publicación enviada a revisión.')}>Enviar a revisión</button><button type="button" onClick={() => setStatus('scheduled', 'Publicación programada. Deberás autorizarla antes de la hora prevista.')}>Programar</button>{(active.status === 'scheduled' || active.status === 'pending_authorization') && <button type="button" className="is-authorize" onClick={() => { updateActive({ status: 'scheduled', authorizedAt: new Date().toISOString() }); setMessage('Publicación autorizada. Solo podrá enviarse cuando esté activa la función de publicación de Meta.') }}>Autorizar publicación</button>}<button type="button" className="is-publish" onClick={publishNow}>Publicar inmediatamente</button></div>
+        <div className="content-studio__step"><span>4</span><div><h3>Fecha prevista</h3><p>Elige una fecha para este borrador local. No se publicará automáticamente.</p></div></div>
+        <div className="content-studio__schedule"><label>Fecha y hora<input type="datetime-local" value={active.scheduledFor} onChange={(event) => updateActive({ scheduledFor: event.target.value })} /></label></div>
+        <div className="content-studio__actions"><button type="button" onClick={() => setStatus('draft', 'Borrador guardado en este navegador.')}>Guardar borrador</button><button type="button" onClick={() => setStatus('review', 'Borrador marcado para revisión en este navegador.')}>Marcar para revisión</button><button type="button" onClick={() => { if (!active.scheduledFor) { setMessage('Elige primero una fecha y una hora.'); return } setStatus('scheduled', 'Fecha prevista guardada en este navegador. No se enviará automáticamente a Instagram.') }}>Guardar fecha prevista</button><button type="button" className="is-publish" onClick={publishNow}>Marcar como publicada manualmente</button></div>
       </div> : <div className="content-studio__welcome"><span>✦</span><h3>Tu próximo contenido empieza aquí</h3><p>Crea una publicación, prepara el visual y revisa cada detalle antes de programarla.</p><button type="button" onClick={createPost}>Crear mi primera publicación</button></div>}
       {active && <aside className="content-studio__preview" aria-label="Vista previa de Instagram"><p>VISTA PREVIA</p><div className="instagram-post"><header><b>◎</b><strong>{username}</strong><span>•••</span></header><div className={`instagram-post__visual instagram-post__visual--${active.mediaType}`}>{active.previewUrl ? active.mediaType === 'video' ? <video src={active.previewUrl} controls muted /> : <img src={active.previewUrl} alt="Previsualización seleccionada" /> : <><i>{active.mediaType === 'video' ? '▶' : '✦'}</i><span>{active.visualPrompt || 'Añade un visual para previsualizarlo aquí'}</span></>}</div><div className="instagram-post__content"><b>{username}</b> <span>{active.description || 'Tu descripción aparecerá aquí.'}</span><em>{active.hashtags}</em>{active.cta && <strong>{active.cta}</strong>}</div></div></aside>}
     </div>{message && <p className="content-studio__message" role="status">{message}</p>}
+    {plannedEditor && <TodayContentEditor key={plannedEditor.id} item={plannedEditor} account={account} zone={zone} onClose={() => setPlannedEditor(null)} onSaved={() => { setPlannedEditor(null); setReloadPlanned((value) => value + 1); window.dispatchEvent(new Event('radar:editorial-updated')); setMessage('Cambios guardados en el contenido de la agenda. No se ha publicado en Instagram.') }} />}
   </section>
 }
 

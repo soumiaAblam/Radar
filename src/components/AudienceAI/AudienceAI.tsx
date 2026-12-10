@@ -31,7 +31,7 @@ export default function AudienceAI({ account, profile, latest, posts }: Props) {
     finally { setLoading(false) }
   }
   return <section className="aud-ai" aria-labelledby="aud-ai-title"><div className="aud-ai__head"><div><h2 id="aud-ai-title">Conecta los puntos con IA <span aria-hidden="true">✦</span></h2></div><button className="aud-button aud-button--pink" type="button" disabled={loading || !hasProfile || !latest || account.source !== 'instagram'} onClick={() => void generate()}>{loading ? 'Analizando audiencia…' : analysis ? 'Actualizar análisis con IA' : '✦  Analizar audiencia con IA'}</button></div>
-    <p className="aud-ai__note">Al analizar, el perfil definido, el último registro manual y las métricas de hasta 40 publicaciones sincronizadas se envían a Gemini. No se envían contraseñas ni tokens.</p>
+    <p className="aud-ai__note">Gemini recibe tu perfil, el último registro manual y métricas de hasta 40 publicaciones. Sin contraseñas ni tokens.</p>
     {(!hasProfile || !latest || account.source !== 'instagram') && <p className="aud-ai__notice">{account.source !== 'instagram' ? 'Selecciona una cuenta de Instagram conectada.' : !hasProfile ? 'Define primero tu audiencia deseada.' : 'Añade al menos un registro manual de audiencia para comparar.'}</p>}
     {loading && <div className="aud-ai__loading" role="status"><span className="aud-spinner" aria-hidden="true" /> Analizando los datos disponibles; esto puede tardar unos segundos.</div>}
     {error && <p className="aud-error" role="alert">{error}</p>}

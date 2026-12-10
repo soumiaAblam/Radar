@@ -85,3 +85,20 @@
 @media (max-width: 780px) { .premium-summary { gap: 2rem; }.premium-hero { min-height: 225px; }.premium-hero__copy { max-width: 100%; }.premium-hero__art { right: -105px; width: 250px; opacity: .22; }.premium-hero h1 { font-size: clamp(2.2rem, 7vw, 3rem); }.premium-post-grid, .summary-goals__grid { grid-template-columns: repeat(2,minmax(0,1fr)); }.summary-goal-form__grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 520px) { .premium-summary { padding-inline: .8rem; }.premium-hero { padding: 1.5rem; }.premium-hero__copy > p:not(.premium-kicker) { font-size: .8rem; }.premium-section-head { align-items: flex-start; flex-direction: column; }.premium-section-head h2 { font-size: 1.5rem; }.premium-period { width: 100%; justify-content: space-between; }.premium-kpis { gap: .55rem; }.premium-kpi { min-height: 145px; padding: .8rem; }.premium-kpi > div { gap: .35rem; font-size: .52rem; }.premium-kpi p { font-size: .62rem; }.premium-chart-card { padding: 1rem; }.premium-card-head { flex-wrap: wrap; }.premium-chart { height: 160px; }.premium-month-chart { height: 155px; gap: .2rem; }.premium-post-grid, .summary-goals__grid { grid-template-columns: 1fr; }.premium-post__visual { height: 190px; }.premium-subhead { align-items: flex-start; flex-direction: column; }.summary-goals { padding: 1.15rem; }.summary-goal-form__grid { grid-template-columns: 1fr; }.premium-manual > summary small { display: none; }.premium-summary__footer { flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) { .premium-summary *, .premium-summary *::before, .premium-summary *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }.premium-hero__orbit, .premium-hero__card:hover { animation: none !important; } }
+
+/* Los gráficos se dibujan al recibir datos, sin alterar sus valores finales. */
+.premium-chart__plot svg { animation:premium-chart-draw 1.8s linear both; }
+.premium-chart__point { animation:premium-chart-point .3s ease-out both; }
+.premium-month-chart__track > span { transform-origin:center bottom; animation:premium-chart-bar .65s cubic-bezier(.2,.75,.25,1) both; }
+@keyframes premium-chart-draw { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0 -2% 0 -2%); } }
+@keyframes premium-chart-point { from { opacity:0; transform:translate(-50%,calc(-50% + 9px)) scale(.5); } to { opacity:1; transform:translate(-50%,-50%) scale(1); } }
+@keyframes premium-chart-bar { from { transform:scaleY(0); } to { transform:scaleY(1); } }
+@media (prefers-reduced-motion:reduce) { .premium-chart__plot svg,.premium-chart__point,.premium-month-chart__track > span { animation:none !important; } }
+
+/* Una cabecera más compacta deja más espacio visible para el resumen. */
+.premium-hero { min-height:145px; padding:clamp(.85rem,1.4vw,1.15rem); }
+.premium-hero h1 { font-size:clamp(1.8rem,2.5vw,2.65rem); }
+.premium-hero__card { width:140px; padding:.6rem; }
+.premium-hero__card strong { margin:.35rem 0; font-size:1.1rem; }
+@media (max-width:780px) { .premium-hero { min-height:135px; }.premium-hero h1 { font-size:clamp(1.7rem,5vw,2.15rem); } }
+@media (max-width:520px) { .premium-hero { min-height:125px; padding:.85rem 1rem; } }

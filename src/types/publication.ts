@@ -13,6 +13,8 @@ export type PublicationRecord = {
   saves: number
   shares: number
   engagement: number
+  mediaUrl?: string | null
+  thumbnailUrl?: string | null
 }
 
 export type PublicationRecordInput = Omit<PublicationRecord, 'id' | 'engagement'>

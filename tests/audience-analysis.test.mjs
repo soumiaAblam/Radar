@@ -22,7 +22,7 @@ function harness({ user = { id: 'user-1', is_anonymous: false }, account = { id:
   const env = { APP_ORIGIN: 'https://radar.example', SUPABASE_URL: 'https://supabase.example', SUPABASE_SERVICE_ROLE_KEY: 'test', GEMINI_API_KEY: 'test' }
   const fakeFetch = async () => {
     geminiCalls++
-    const analysis = { summary: 'Resumen', limitations: 'Registro manual', matches: [], differences: [], activeSegments: 'Sin datos', strategy: 'Contrastar', recommendations: [{ priority: 'alta', action: 'Revisar', reason: 'Faltan datos' }] }
+    const analysis = { summary: 'Resumen', limitations: 'Registro manual', matches: [], differences: [], activeSegments: 'Sin datos', strategy: 'Contrastar', recommendations: [{ priority: 'alta', action: 'Revisar', reason: 'Faltan datos' }], steps: [{ title:'Investigar', action:'Preguntar a la audiencia', measure:'Revisar respuestas' }] }
     return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(analysis) }] } }] }), { status: geminiOk ? 200 : 503 })
   }
   const source = readFileSync('supabase/functions/instagram-audience-analysis/index.ts', 'utf8')
@@ -42,6 +42,21 @@ test('genera un análisis con una cuenta autorizada y datos válidos', async () 
   assert.equal(analysis.summary, 'Resumen')
   assert.equal(analysis.recommendations[0].action, 'Revisar')
   assert.equal(h.calls(), 1)
+})
+
+test('genera etapas para la audiencia deseada sin exigir registro demográfico', async () => {
+  const h = harness()
+  const response = await h.request({ accountId:'account-1', mode:'plan', profile:{ needs:'Mejorar al hablar en público' }, audience:null })
+  assert.equal(response.status, 200)
+  const { plan } = await response.json()
+  assert.equal(plan.steps[0].title, 'Investigar')
+  assert.equal(plan.steps[0].measure, 'Revisar respuestas')
+})
+
+test('el plan rechaza cuentas ajenas antes de llamar a Gemini', async () => {
+  const h = harness({ account:null })
+  assert.equal((await h.request({ accountId:'account-1', mode:'plan', profile:{ age:'25-34' } })).status, 404)
+  assert.equal(h.calls(), 0)
 })
 
 test('requiere una sesión y una cuenta accesible antes de llamar a Gemini', async () => {

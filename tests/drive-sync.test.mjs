@@ -11,8 +11,8 @@ function harness(allowed = true, includeImage = false) {
   const db = { from(name) {
     if (name === 'drive_sources') return {
       select: () => ({ eq: () => { const query = Promise.resolve({ data:sources, error:null }); query.eq = (_, folderId) => Promise.resolve({ data:sources.filter((source) => source.folder_id === folderId), error:null }); query.order = () => query; return query } }),
-      update: () => ({ eq: () => ({ eq: async () => ({ error:null }) }) }),
-      upsert: async () => ({ error:null }),
+      update: (values) => ({ eq: () => ({ eq: (_, folderId) => { const source = sources.find((entry) => entry.folder_id === folderId); if (source) Object.assign(source, values); const result = { data:source || null, error:null }; return { then: (resolve) => resolve(result), select: () => ({ maybeSingle: async () => result }) } } }) }),
+      upsert: async (value) => { if (!sources.some((source) => source.folder_id === value.folder_id)) sources.push(value); return { error:null } },
     }
     if (name === 'drive_source_access') return {
       select: () => ({ eq: () => ({ eq: (_, folderId) => ({ maybeSingle: async () => ({ data:sourceKeys.get(folderId) || null, error:null }) }) }) }),
@@ -46,7 +46,7 @@ function harness(allowed = true, includeImage = false) {
     return new Response(JSON.stringify(await fake.googleGet(url, keys)), { status:200 })
   }
   new Function('require', 'Deno', 'exports', 'fetch', compiled.outputText)((name) => { if (name !== '../_shared/drive.ts') throw new Error('Dependencia inesperada'); return fake }, { serve: (fn) => { handler = fn }, env:{ get: (name) => name === 'GOOGLE_DRIVE_API_KEY' ? 'test-api-key' : 'configured' } }, {}, fakeFetch)
-  return { saved, sourceKeys, calls, request: (body = { action:'sync', accountId:'account' }) => handler(new Request('https://example.com', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) })) }
+  return { saved, sources, sourceKeys, calls, request: (body = { action:'sync', accountId:'account' }) => handler(new Request('https://example.com', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) })) }
 }
 
 test('sincroniza subcarpetas y páginas sin duplicar ni sobrescribir cambios editoriales', async () => {
@@ -59,9 +59,27 @@ test('sincroniza subcarpetas y páginas sin duplicar ni sobrescribir cambios edi
   assert.equal(h.saved.get('old').notes, 'Conservar')
   assert.equal(h.saved.get('old').drive_folder_path, 'Eventos')
   assert.equal(h.saved.get('nested').drive_folder_path, 'Eventos / Taller')
+  assert.equal(h.saved.get('nested').drive_root_folder_id, 'rootfolder')
   response = await h.request()
   assert.deepEqual(await response.json(), { imported:0, skipped:3 })
   assert.equal(h.saved.size, 3)
+})
+
+test('cambia el nombre visible sin alterar el nombre real de Drive ni los archivos', async () => {
+  const h = harness()
+  const response = await h.request({ action:'rename_folder', accountId:'account', folderId:'rootfolder', displayName:'  Vídeos de eventos  ' })
+  assert.equal(response.status, 200)
+  assert.equal(h.sources[0].display_name, 'Vídeos de eventos')
+  assert.equal(h.sources[0].folder_name, 'Eventos')
+  assert.equal(h.saved.get('old').title, 'Título editado')
+  assert.equal((await h.request({ action:'rename_folder', accountId:'account', folderId:'missing', displayName:'Otra' })).status, 404)
+  assert.equal((await h.request({ action:'rename_folder', accountId:'account', folderId:'rootfolder', displayName:' ' })).status, 400)
+})
+
+test('rechaza cambiar el nombre de una cuenta ajena', async () => {
+  const h = harness(false)
+  assert.equal((await h.request({ action:'rename_folder', accountId:'account', folderId:'rootfolder', displayName:'Nuevo' })).status, 403)
+  assert.equal(h.sources[0].display_name, undefined)
 })
 
 test('rechaza sincronizar cuando la cuenta no pertenece al usuario', async () => {

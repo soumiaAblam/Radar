@@ -12,11 +12,13 @@ import EditorialAgenda from '../../components/EditorialAgenda/EditorialAgenda'
 import Sidebar from '../../components/Sidebar/Sidebar'
 import { createPublicationRecord, filterAndSortPublications } from '../../lib/publicationAnalytics'
 import { loadPublicationRecords, savePublicationRecords } from '../../lib/publicationStorage'
-import type { PublicationFiltersState, PublicationRecordInput } from '../../types/publication'
+import type { PublicationFiltersState, PublicationFormat, PublicationRecordInput } from '../../types/publication'
 import { useAccount } from '../../context/AccountContext'
 import { ensureDemoSession, supabase } from '../../lib/supabase'
 import type { PublicationRecord } from '../../types/publication'
 import './Publication.css'
+
+type ImportedPublication = { id:string; title:string | null; caption:string | null; published_at:string | null; published_time:string | null; media_type:PublicationFormat; views:number | null; likes:number | null; comments:number | null; saves:number | null; shares:number | null; media_url?:string | null; thumbnail_url?:string | null }
 
 function PublicationPage() {
   const { selectedAccount } = useAccount()
@@ -36,13 +38,14 @@ function PublicationPage() {
     const loadImportedRecords = async () => {
       try {
         await ensureDemoSession()
-        const { data, error } = await supabase
-          .from('media_metrics')
-          .select('id, title, caption, published_at, published_time, media_type, views, likes, comments, saves, shares')
-          .eq('account_id', selectedAccount.id)
-          .order('published_at', { ascending: false })
-
-        if (error) throw error
+        const fields = 'id, title, caption, published_at, published_time, media_type, views, likes, comments, saves, shares'
+        const result = await supabase.from('media_metrics').select(`${fields}, media_url, thumbnail_url`).eq('account_id', selectedAccount.id).order('published_at', { ascending: false })
+        let data = result.data as unknown as ImportedPublication[] | null
+        if (result.error && (result.error.code === '42703' || result.error.code === 'PGRST204')) {
+          const legacy = await supabase.from('media_metrics').select(fields).eq('account_id', selectedAccount.id).order('published_at', { ascending: false })
+          if (legacy.error) throw legacy.error
+          data = legacy.data as unknown as ImportedPublication[] | null
+        } else if (result.error) throw result.error
         const importedRecords: PublicationRecord[] = (data ?? []).map((record) => {
           const publishedAt = record.published_at ? new Date(record.published_at) : null
           const views = record.views ?? 0
@@ -63,6 +66,8 @@ function PublicationPage() {
             saves,
             shares,
             engagement: views > 0 ? ((likes + comments + saves + shares) / views) * 100 : 0,
+            mediaUrl: record.media_url ?? null,
+            thumbnailUrl: record.thumbnail_url ?? null,
           }
         })
 
@@ -95,14 +100,14 @@ function PublicationPage() {
             <p>Consulta el rendimiento de tu contenido, compara formatos y prepara decisiones basadas en datos.</p>
           </section>
           <EditorialAgenda account={selectedAccount} mode="today" />
+          <PublicationRankings key={selectedAccount.id} records={filteredRecords} />
+          <PublicationInsights records={filteredRecords} />
           <DailyProposals key={selectedAccount.id} account={selectedAccount} />
-          <ContentStudio accountId={selectedAccount.id} username={selectedAccount.handle} />
+          <ContentStudio key={selectedAccount.id} account={selectedAccount} />
           <PublicationDataCollection records={records} onSave={saveRecord} />
           <PublicationMetricGrid records={filteredRecords} />
           <PublicationFilters filters={filters} records={records} onChange={setFilters} />
           <PublicationLibrary records={filteredRecords} />
-          <PublicationRankings records={filteredRecords} />
-          <PublicationInsights records={filteredRecords} />
         </main>
       </div>
     </div>
