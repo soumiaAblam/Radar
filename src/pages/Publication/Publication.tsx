@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import PublicationDataCollection from '../../components/PublicationDataCollection/PublicationDataCollection'
 import Header from '../../components/Header/Header'
 import PublicationFilters from '../../components/PublicationFilters/PublicationFilters'
 import PublicationInsights from '../../components/PublicationInsights/PublicationInsights'
@@ -104,9 +103,8 @@ function PublicationPage() {
           <PublicationInsights records={filteredRecords} />
           <DailyProposals key={selectedAccount.id} account={selectedAccount} />
           <ContentStudio key={selectedAccount.id} account={selectedAccount} />
-          <PublicationDataCollection records={records} onSave={saveRecord} />
           <PublicationMetricGrid records={filteredRecords} />
-          <PublicationFilters filters={filters} records={records} onChange={setFilters} />
+          <PublicationFilters filters={filters} records={records} onChange={setFilters} onSave={saveRecord} />
           <PublicationLibrary records={filteredRecords} />
         </main>
       </div>

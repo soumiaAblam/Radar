@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import type { PublicationFormat, PublicationRecord, PublicationRecordInput } from '../../types/publication'
+import type { PublicationFormat, PublicationRecordInput } from '../../types/publication'
 import './publication-data-collection.css'
 
 type PublicationDataCollectionProps = {
-  records: PublicationRecord[]
   onSave: (publication: PublicationRecordInput) => void
 }
 
@@ -11,8 +10,7 @@ const emptyPublication: PublicationRecordInput = {
   title: '', date: new Date().toISOString().slice(0, 10), time: '', format: 'reel', topic: '', views: 0, likes: 0, comments: 0, saves: 0, shares: 0,
 }
 
-function PublicationDataCollection({ records, onSave }: PublicationDataCollectionProps) {
-  const [isFormOpen, setIsFormOpen] = useState(false)
+function PublicationDataCollection({ onSave }: PublicationDataCollectionProps) {
   const [publication, setPublication] = useState<PublicationRecordInput>(emptyPublication)
   const [message, setMessage] = useState('')
 
@@ -24,11 +22,7 @@ function PublicationDataCollection({ records, onSave }: PublicationDataCollectio
   }
 
   return (
-    <section className="publication-data-collection" aria-labelledby="publication-data-title">
-      <header><div><p>FUENTE DE DATOS</p><h2 id="publication-data-title">Registra una publicación</h2></div><span>{records.length} publicaciones</span></header>
-      <div className="publication-data-collection__sources"><article><b>Instagram</b><span>Sin sincronizar</span><p>La importación automática se activará al conectar Meta.</p></article><article><b>Datos manuales</b><span>{records.length ? 'En uso' : 'Disponible'}</span><p>Guarda las métricas de cada publicación desde las estadísticas de Instagram.</p></article></div>
-      <button type="button" className="publication-data-collection__toggle" aria-expanded={isFormOpen} onClick={() => setIsFormOpen((isOpen) => !isOpen)}>{isFormOpen ? 'Ocultar formulario' : '+ Añadir publicación manualmente'}</button>
-      {isFormOpen && (
+    <div className="publication-data-collection" id="publication-manual-form">
         <form className="publication-data-collection__form" onSubmit={savePublication}>
           <div className="publication-data-collection__fields publication-data-collection__fields--main">
             <label>Título<input type="text" value={publication.title} onChange={(event) => setPublication((current) => ({ ...current, title: event.target.value }))} placeholder="Título de la publicación" required /></label>
@@ -46,9 +40,8 @@ function PublicationDataCollection({ records, onSave }: PublicationDataCollectio
           </div>
           <button type="submit">Guardar publicación</button>
         </form>
-      )}
       {message && <p className="publication-data-collection__message" role="status">{message}</p>}
-    </section>
+    </div>
   )
 }
 
