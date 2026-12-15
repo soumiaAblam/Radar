@@ -1,95 +1,26 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import Icon from '../../components/Icon'
 import Header from '../../components/Header/Header'
-import PublicationFilters from '../../components/PublicationFilters/PublicationFilters'
-import PublicationInsights from '../../components/PublicationInsights/PublicationInsights'
-import PublicationLibrary from '../../components/PublicationLibrary/PublicationLibrary'
-import PublicationMetricGrid from '../../components/PublicationMetricGrid/PublicationMetricGrid'
-import PublicationRankings from '../../components/PublicationRankings/PublicationRankings'
 import ContentStudio from '../../components/ContentStudio/ContentStudio'
 import DailyProposals from '../../components/DailyProposals/DailyProposals'
 import EditorialAgenda from '../../components/EditorialAgenda/EditorialAgenda'
 import Sidebar from '../../components/Sidebar/Sidebar'
-import { createPublicationRecord, filterAndSortPublications } from '../../lib/publicationAnalytics'
-import { loadPublicationRecords, savePublicationRecords } from '../../lib/publicationStorage'
-import type { PublicationFiltersState, PublicationFormat, PublicationRecordInput } from '../../types/publication'
 import { useAccount } from '../../context/AccountContext'
-import { ensureDemoSession, supabase } from '../../lib/supabase'
-import type { PublicationRecord } from '../../types/publication'
+import Explorer from './Explorer'
 import './Publication.css'
-
-type ImportedPublication = { id:string; title:string | null; caption:string | null; published_at:string | null; published_time:string | null; media_type:PublicationFormat; views:number | null; likes:number | null; comments:number | null; saves:number | null; shares:number | null; media_url?:string | null; thumbnail_url?:string | null }
 
 function PublicationPage() {
   const { selectedAccount } = useAccount()
-  const [revision, refresh] = useState(0)
-  const [records, setRecords] = useState(() => loadPublicationRecords(selectedAccount.id))
-  const [filters, setFilters] = useState<PublicationFiltersState>({ format: 'all', period: 'all', topic: 'all', sort: 'recent' })
-  const filteredRecords = useMemo(() => filterAndSortPublications(records, filters), [records, filters])
+  const location = useLocation()
+  const navigate = useNavigate()
+  const exploring = location.hash === '#explorar' && !new URLSearchParams(location.search).has('publicacion')
+  const [openedAI, setOpenedAI] = useState(false)
+  const [visited, setVisited] = useState(exploring)
 
-  useEffect(() => {
-    const synced = (e: Event) => { if ((e as CustomEvent).detail?.accountId === selectedAccount.id) refresh(value => value + 1) }
-    window.addEventListener('radar:sync-complete', synced)
-    return () => window.removeEventListener('radar:sync-complete', synced)
-  }, [selectedAccount.id])
-
-  useEffect(() => {
-    let isCurrentAccount = true
-    const localRecords = loadPublicationRecords(selectedAccount.id)
-
-    if (selectedAccount.source === 'demo') {
-      return () => { isCurrentAccount = false }
-    }
-
-    const loadImportedRecords = async () => {
-      try {
-        await ensureDemoSession()
-        const fields = 'id, title, caption, published_at, published_time, media_type, views, likes, comments, saves, shares'
-        const result = await supabase.from('media_metrics').select(`${fields}, media_url, thumbnail_url`).eq('account_id', selectedAccount.id).order('published_at', { ascending: false })
-        let data = result.data as unknown as ImportedPublication[] | null
-        if (result.error && (result.error.code === '42703' || result.error.code === 'PGRST204')) {
-          const legacy = await supabase.from('media_metrics').select(fields).eq('account_id', selectedAccount.id).order('published_at', { ascending: false })
-          if (legacy.error) throw legacy.error
-          data = legacy.data as unknown as ImportedPublication[] | null
-        } else if (result.error) throw result.error
-        const importedRecords: PublicationRecord[] = (data ?? []).map((record) => {
-          const publishedAt = record.published_at ? new Date(record.published_at) : null
-          const views = record.views ?? 0
-          const likes = record.likes ?? 0
-          const comments = record.comments ?? 0
-          const saves = record.saves ?? 0
-          const shares = record.shares ?? 0
-          return {
-            id: record.id,
-            title: record.title || record.caption?.split('\n')[0] || 'Publicación de Instagram',
-            date: publishedAt?.toISOString().slice(0, 10) ?? '',
-            time: record.published_time?.slice(0, 5) ?? publishedAt?.toISOString().slice(11, 16) ?? '',
-            format: record.media_type,
-            topic: 'Instagram',
-            views,
-            likes,
-            comments,
-            saves,
-            shares,
-            engagement: views > 0 ? ((likes + comments + saves + shares) / views) * 100 : 0,
-            mediaUrl: record.media_url ?? null,
-            thumbnailUrl: record.thumbnail_url ?? null,
-          }
-        })
-
-        if (isCurrentAccount) setRecords([...importedRecords, ...localRecords])
-      } catch {
-        if (isCurrentAccount) setRecords(localRecords)
-      }
-    }
-
-    void loadImportedRecords()
-    return () => { isCurrentAccount = false }
-  }, [selectedAccount.id, selectedAccount.source, revision])
-
-  const saveRecord = (publication: PublicationRecordInput) => {
-    const created = createPublicationRecord(publication)
-    savePublicationRecords(selectedAccount.id, [...loadPublicationRecords(selectedAccount.id), created])
-    setRecords(currentRecords => [...currentRecords, created].sort((a,b) => a.date.localeCompare(b.date)))
+  function switchTab(index: number) {
+    if (index) setVisited(true)
+    navigate(index ? '#explorar' : '#estudio', {preventScrollReset:true})
   }
 
   return (
@@ -98,18 +29,50 @@ function PublicationPage() {
       <div className="dashboard-shell">
         <Header title="Publicaciones" />
         <main className="dashboard-content publication-page">
-          <section className="dashboard-intro" aria-labelledby="publication-title">
-            <h1 id="publication-title">Analiza qué funciona y qué publicar ahora.</h1>
-            <p>Consulta el rendimiento de tu contenido, compara formatos y prepara decisiones basadas en datos.</p>
-          </section>
-          <EditorialAgenda account={selectedAccount} mode="today" />
-          <PublicationRankings key={selectedAccount.id} records={filteredRecords} />
-          <PublicationInsights records={filteredRecords} />
-          <DailyProposals key={selectedAccount.id} account={selectedAccount} />
-          <ContentStudio key={selectedAccount.id} account={selectedAccount} />
-          <PublicationMetricGrid records={filteredRecords} />
-          <PublicationFilters filters={filters} records={records} onChange={setFilters} onSave={saveRecord} />
-          <PublicationLibrary records={filteredRecords} />
+          <div className="summary-intro pub-intro">
+            <h1>De la idea <em>a la publicación.</em></h1>
+            <svg viewBox="0 0 180 70" fill="none" aria-hidden="true">
+              <path d="M5 45Q44 65 72 29T158 36" stroke="#88acd9" strokeDasharray="3 5"/>
+              <g className="paper" transform="rotate(-12 77 35)">
+                <rect x="41" y="10" width="48" height="51" rx="8" fill="#abcfff"/>
+                <rect x="49" y="7" width="48" height="51" rx="8" fill="white" stroke="#2464cf"/>
+                <path d="M55 35l12-15 9 10 5-6 10 11Z" fill="#3981ed"/>
+                <circle cx="81" cy="17" r="4" fill="#e83984"/>
+                <path d="M56 42h32M56 48h18" stroke="#a1bdeb" strokeWidth="3" strokeLinecap="round"/>
+              </g>
+              <g className="stamp"><circle cx="124" cy="35" r="15" fill="#07825c"/><path d="m117 35 5 5 9-10" stroke="white" strokeWidth="3" strokeLinecap="round"/></g>
+            </svg>
+          </div>
+          <div role="tablist" aria-label="Publicaciones" className="aud-tabs pub-tabs">
+            {['Estudio de contenido', 'Explora tus publicaciones'].map((title, index) => {
+              const selected = exploring === Boolean(index)
+              return <button role="tab" id={'pub-tab-' + index} key={title} aria-controls={'pub-panel-' + index}
+                aria-selected={selected} tabIndex={selected ? 0 : -1}
+                onClick={() => switchTab(index)}
+                onKeyDown={event => {
+                  if (!['ArrowRight','ArrowLeft','Home','End'].includes(event.key)) return
+                  event.preventDefault()
+                  const next = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : 1 - index
+                  const button = document.getElementById('pub-tab-' + next)
+                  button?.focus()
+                  button?.click()
+                }}>
+                <Icon name={index ? 'search' : 'edit'} size={24}/><strong>{title}</strong>
+                <small>{index ? 'Filtra, compara y analiza' : 'Crea, revisa y programa'}</small>
+              </button>
+            })}
+          </div>
+          <div role="tabpanel" id="pub-panel-0" aria-labelledby="pub-tab-0" hidden={exploring}>
+            <ContentStudio account={selectedAccount} />
+            <EditorialAgenda account={selectedAccount} mode="today" />
+            <details className="studio-ai" onToggle={event => { if (event.currentTarget.open) setOpenedAI(true) }}>
+              <summary><Icon name="sparkle"/> Estudio IA · Propuestas para revisar <Icon name="down"/></summary>
+              {openedAI && <DailyProposals account={selectedAccount} />}
+            </details>
+          </div>
+          <div role="tabpanel" id="pub-panel-1" aria-labelledby="pub-tab-1" hidden={!exploring}>
+            {(visited || exploring) && <Explorer />}
+          </div>
         </main>
       </div>
     </div>

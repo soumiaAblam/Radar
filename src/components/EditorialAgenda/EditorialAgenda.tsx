@@ -15,7 +15,7 @@ type Props = { account: RadarAccount; mode: 'today' | 'upcoming' }
 type AgendaItem = ContentItem & { updated_at: string }
 const states = {
   authorized:'Autorizada', sending:'En curso', failed:'Error de publicación', review:'Verificar envío en Instagram',
-  published:'Publicada', pending:'Pendiente de autorización', unavailable:'Autorización no disponible',
+  published:'Publicada', pending:'Pendiente de autorización', unavailable:'No se pudo consultar la autorización',
 }
 type State = keyof typeof states
 
@@ -24,6 +24,7 @@ export default function EditorialAgenda({ account, mode }: Props) {
   const [orders, setOrders] = useState<Record<string,State>>({})
   const [pending, setPending] = useState('')
   const [revision, refresh] = useState(0)
+  const [failedId, setFailedId] = useState('')
   const [notice, setNotice] = useState('')
   const [zone, setZone] = useState(defaultSettings.timezone)
   const [loading, setLoading] = useState(account.source === 'instagram')
@@ -88,20 +89,24 @@ export default function EditorialAgenda({ account, mode }: Props) {
   }
   const authorize = async (item: AgendaItem) => {
     if (pending) return
-    setPending(item.id); setNotice('')
+    setPending(item.id); setFailedId(''); setNotice('')
     try {
       await ensureDemoSession()
       const { data, error } = await supabase.functions.invoke('instagram-publish', {
         body: { accountId: account.id, contentId: item.id, version: item.updated_at, zone },
       })
       if (error || data?.authorized !== item.id) {
+        setFailedId(item.id)
         const payload = await error?.context?.clone?.().json().catch(() => null)
         setNotice(payload?.error || 'No se pudo confirmar la autorización. Comprueba la conexión y los permisos.')
+      } else {
+        setOrders(current => ({ ...current, [item.id]: 'authorized' }))
       }
-    } catch { setNotice('No se pudo verificar la autorización. Vuelve a intentarlo.') }
+    } catch { setFailedId(item.id); setNotice('No se pudo verificar la autorización. Vuelve a intentarlo.') }
     finally { setPending(''); refresh(v => v + 1) }
   }
   const visible = scheduledPosts(items, dashboard ? today : '', 'upcoming')
+  const clock = new Intl.DateTimeFormat('en-GB', { timeZone:zone, hour:'2-digit', minute:'2-digit', hourCycle:'h23' }).format(now)
   const locked = selected && !editing
   return <section className="agenda" aria-labelledby="schedule-heading">
     <SectionHeading icon="calendar" title="Publicaciones programadas" id="schedule-heading">
@@ -113,20 +118,32 @@ export default function EditorialAgenda({ account, mode }: Props) {
       <p className="rr-empty"><Icon name="calendar" size={22}/>No hay publicaciones programadas.</p> :
       <ul className="agenda-list">{visible.map(item => {
         const state = orders[item.id] ?? 'pending'
+        const canApprove = state === 'pending' || state === 'failed'
+        const overdue = (item.scheduled_date || '') + 'T' + item.scheduled_time?.slice(0,5) <= today + 'T' + clock
+        let reason = ''
+        if (canApprove) {
+          if (account.connectionStatus !== 'connected' || account.level !== 'advanced') reason = 'Conecta la cuenta con Meta avanzado.'
+          else if (overdue) reason = 'Elige una fecha futura en Ver publicación.'
+          else if (!item.media_path) reason = 'Adjunta el archivo en Ver publicación.'
+        }
         const link = '/publicaciones?publicacion=' + encodeURIComponent(item.id)
         return <li key={item.id} id={'post-' + item.id}>
           <ContentThumbnail accountId={account.id} item={item}/>
           <div>
             <strong>{item.title}</strong>
-            <span>Instagram · @{account.handle} · {item.media_kind === 'image' ? 'Imagen' : 'Vídeo'}</span>
-            <time>{item.scheduled_date === today ? 'Hoy' : item.scheduled_date?.split('-').reverse().join('/')} · {item.scheduled_time?.slice(0,5)} · {zone}</time>
-            <span role="status">{state === 'authorized' && <Icon name="check"/>} {states[state]}</span>
+            <span><Icon name="instagram" size={15}/> Instagram · @{account.handle} · {item.media_kind === 'image' ? 'Imagen' : 'Vídeo'}</span>
+            <time><Icon name="calendar" size={15}/> {item.scheduled_date === today ? 'Hoy' : item.scheduled_date?.split('-').reverse().join('/')} · {item.scheduled_time?.slice(0,5)} · {zone}</time>
+            <span role="status" className={'schedule-state state-' + state}>
+              {state === 'authorized' && <Icon name="check" size={16}/>}
+              {pending === item.id ? 'Autorizando…' : failedId === item.id && canApprove ? 'Error de autorización' : states[state]}
+            </span>
+            {reason && <span>{reason}</span>}
           </div>
           <div className="agenda-actions">
-            {['pending','failed'].includes(state) && account.connectionStatus === 'connected' &&
+            {state === 'unavailable' && <button onClick={() => refresh(value => value + 1)}>Reintentar</button>}
+            {canApprove && !reason && !error &&
               <button disabled={!!pending} onClick={() => authorize(item)}><Icon name="shield"/>{pending === item.id ? 'Autorizando…' : 'Autorizar'}</button>}
-            {dashboard ? <Link to={link}>Ver publicación <Icon name="arrow" size={15}/></Link> :
-              !['sending','review','published'].includes(state) && <Link to={link}><Icon name="edit" size={16}/> Editar publicación</Link>}
+            <Link to={link}>Ver publicación <Icon name="arrow" size={15}/></Link>
           </div>
         </li>
       })}</ul>}
@@ -135,7 +152,7 @@ export default function EditorialAgenda({ account, mode }: Props) {
     {requested && !loading && !selected && !error && <p role="status">Esta publicación ya no está programada para la cuenta activa.</p>}
     {editing && <TodayContentEditor key={editing.id} item={editing} account={account} zone={zone}
       onClose={closeEditor} onSaved={() => {
-        closeEditor(); window.dispatchEvent(new Event('radar:editorial-updated')); setNotice('Cambios guardados en la agenda.')
+        closeEditor(); setFailedId(''); window.dispatchEvent(new Event('radar:editorial-updated')); setNotice('Cambios guardados en la agenda.')
       }}/>}
   </section>
 }

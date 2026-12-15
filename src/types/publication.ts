@@ -13,6 +13,7 @@ export type PublicationRecord = {
   saves: number
   shares: number
   engagement: number
+  imported?: boolean
   mediaUrl?: string | null
   thumbnailUrl?: string | null
 }
@@ -20,6 +21,7 @@ export type PublicationRecord = {
 export type PublicationRecordInput = Omit<PublicationRecord, 'id' | 'engagement'>
 
 export type PublicationFiltersState = {
+  search?: string
   format: 'all' | PublicationFormat
   period: 'all' | '7' | '30' | '90'
   topic: string

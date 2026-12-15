@@ -58,7 +58,8 @@
 .rhythm-bars [aria-current] div span {background:#007957}
 .rhythm-bars [aria-current] > span {text-decoration:underline 2px; text-underline-offset:4px}
 .feed-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, max(270px,30%)),1fr)); gap:1rem; }
-.feed-card { --accent:#82520d; --tint:#fff2cf; display:grid; align-items:center; grid-template-columns:74px minmax(0,1fr); gap:.85rem; padding:1rem; background:linear-gradient(138deg,var(--tint),#fff 70%); border-radius:1rem; }
+.feed-card, .place-1 { --accent:#82520d; --tint:#fff2cf; }
+.feed-card { display:grid; align-items:center; grid-template-columns:74px minmax(0,1fr); gap:.85rem; padding:1rem; background:linear-gradient(138deg,var(--tint),#fff 70%); border-radius:1rem; }
 .place-2 { --accent:#495d78; --tint:#e1e9f4; }
 .place-3 { --accent:#884321; --tint:#f9e3d6; }
 .place-star { --accent:var(--pink); --tint:#ffebf5; }

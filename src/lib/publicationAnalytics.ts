@@ -19,7 +19,9 @@ export function filterAndSortPublications(records: PublicationRecord[], filters:
   const minimumDate = new Date(today)
   if (filters.period !== 'all') minimumDate.setDate(today.getDate() - Number(filters.period))
 
+  const search = filters.search?.trim().toLocaleLowerCase('es')
   const filtered = records.filter((record) => {
+    if (search && !(record.title + ' ' + record.topic).toLocaleLowerCase('es').includes(search)) return false
     const matchesFormat = filters.format === 'all' || record.format === filters.format
     const matchesTopic = filters.topic === 'all' || record.topic === filters.topic
     const matchesPeriod = filters.period === 'all' || new Date(`${record.date}T00:00:00`) >= minimumDate
@@ -28,8 +30,41 @@ export function filterAndSortPublications(records: PublicationRecord[], filters:
 
   return filtered.sort((first, second) => {
     if (filters.sort === 'recent') return second.date.localeCompare(first.date) || (second.time ?? '').localeCompare(first.time ?? '')
-    return second[filters.sort] - first[filters.sort]
+    const a = first[filters.sort], b = second[filters.sort]
+    if (!Number.isFinite(a)) return Number.isFinite(b) ? 1 : 0
+    return Number.isFinite(b) ? b - a : -1
   })
+}
+
+export function engagementSample(records: PublicationRecord[]) {
+  return records.filter(item => item.views > 0 && Number.isFinite(item.engagement))
+}
+
+export function publicationRanking(records: PublicationRecord[], metric: 'saves' | 'views' | 'engagement') {
+  const valid = metric === 'engagement' ? engagementSample(records) :
+    records.filter(item => item.format === (metric === 'views' ? 'reel' : 'carousel') && Number.isFinite(item[metric]))
+  const sorted = valid.sort((a,b) => metric === 'engagement' ? a.engagement - b.engagement : b[metric] - a[metric])
+  return sorted.slice(0,3).map(record => ({
+    record, rank: sorted.findIndex(row => row[metric] === record[metric]) + 1,
+  }))
+}
+
+// Se comparan grupos con al menos dos observaciones y se descartan empates a la precisión visible.
+export function leadingGroup(records: PublicationRecord[], group: (record: PublicationRecord) => string, metric: 'views' | 'engagement' | 'saves') {
+  const groups = new Map<string, { count: number; sum: number }>()
+  for (const record of records) {
+    if (!Number.isFinite(record[metric])) continue
+    const key = group(record)
+    if (!key) continue
+    const bucket = groups.get(key) ?? { count: 0, sum: 0 }
+    bucket.count++
+    bucket.sum += record[metric]
+    groups.set(key,bucket)
+  }
+  const eligible = Array.from(groups, ([label, { count, sum }]) => ({label, count, average: sum / count}))
+    .filter(group => group.count >= 2).sort((a,b) => b.average - a.average)
+  if (eligible.length < 2 || eligible[0].average.toFixed(2) === eligible[1].average.toFixed(2)) return null
+  return eligible[0]
 }
 
 export function getFormatComparison(records: PublicationRecord[]) {

@@ -4,7 +4,7 @@ export const admin = () => createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.
 export function headers(request: Request) {
   const origin = request.headers.get('origin') || ''
   const appOrigin = Deno.env.get('APP_ORIGIN') || ''
-  const allowed = [appOrigin, 'http://localhost:5173', 'http://127.0.0.1:5173'].includes(origin) ? origin : appOrigin
+  const allowed = [appOrigin, 'https://radar-git-feature-radar-evolucion-integral-ablam1.vercel.app', 'http://localhost:5173', 'http://127.0.0.1:5173'].includes(origin) ? origin : appOrigin
   return { 'Access-Control-Allow-Origin': allowed, 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', Vary: 'Origin' }
 }
 export function json(request: Request, body: unknown, status = 200) { return new Response(JSON.stringify(body), { status, headers: { ...headers(request), 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }) }

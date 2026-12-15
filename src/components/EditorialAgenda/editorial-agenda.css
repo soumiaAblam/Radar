@@ -33,3 +33,17 @@
 .agenda-actions :is(a,button):hover {text-decoration:underline}
 .agenda-actions button:disabled {opacity:.7;cursor:wait}
 .agenda > p[role="status"] {color:#883617}
+
+#schedule-heading { scroll-margin-top:12rem; }
+.agenda-list li > div:first-of-type :is(span,time) { display:flex; gap:.35rem; align-items:center; }
+.agenda-list .cm-thumb { width:76px; height:94px; }
+.agenda-list .schedule-state { font-size:.78rem; font-weight:650; color:#835512; }
+.agenda-list .state-authorized, .agenda-list .state-published { color:#087254; }
+.agenda-list .state-failed, .agenda-list .state-unavailable, .agenda-list .state-review { color:#b3203a; }
+.agenda-actions { margin-left:auto; }
+@media (max-width:560px) {
+  .agenda-list li { gap:.7rem; padding:.85rem; }
+  .agenda-actions { width:100%; }
+  .agenda-actions > * { flex:auto; }
+  .agenda-list .cm-thumb { width:54px; height:72px; }
+}

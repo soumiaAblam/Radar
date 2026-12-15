@@ -21,7 +21,7 @@ async function sha256(value: string) {
 Deno.serve(async (request) => {
   const appOrigin = Deno.env.get('APP_ORIGIN') ?? ''
   const requestOrigin = request.headers.get('Origin') ?? ''
-  const allowedOrigin = requestOrigin === appOrigin || requestOrigin === 'http://localhost:5173' || requestOrigin === 'http://127.0.0.1:5173'
+  const allowedOrigin = requestOrigin === appOrigin || requestOrigin === 'https://radar-git-feature-radar-evolucion-integral-ablam1.vercel.app' || requestOrigin === 'http://localhost:5173' || requestOrigin === 'http://127.0.0.1:5173'
     ? requestOrigin
     : appOrigin
 

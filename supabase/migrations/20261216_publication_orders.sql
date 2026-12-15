@@ -54,6 +54,9 @@ begin
     if tg_op='UPDATE' and new.connection_status = 'connected' and new.instagram_user_id is not distinct from old.instagram_user_id then return new; end if;
     account := old.id;
   else
+    if tg_op='INSERT' and (new.timezone='Europe/Madrid' or exists (
+      select from public.content_editorial_settings where account_id=new.account_id
+    )) then return new; end if;
     if tg_op='UPDATE' and new.timezone is not distinct from old.timezone then return new; end if;
     account := case when tg_op='INSERT' then new.account_id else old.account_id end;
   end if;

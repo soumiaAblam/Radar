@@ -52,3 +52,36 @@ La bienvenida presenta el recorrido desde el análisis hasta la planificación. 
 5. Validar en un entorno controlado la identidad devuelta por OAuth, sincronización, lectura de miniaturas privadas, edición y cancelación. El sistema exige actividad del ejecutor en los últimos tres minutos. La autorización guarda una orden futura y los cambios relevantes la invalidan. La zona predeterminada es Europe/Madrid.
 
 La tarea programada reserva una orden por minuto. Una orden con más de diez minutos de retraso pasa a fallo. Un envío sin confirmación pasa a revisión y requiere conciliación con Instagram antes de intervenir. Se evita repetir automáticamente un envío incierto. Para detener el ejecutor se desactiva la variable de habilitación. Antes de reactivarla, revisar las órdenes pendientes.
+
+## Publicaciones · estado al 15 de diciembre de 2026
+
+Este apartado actualiza la situación anterior de la agenda. El proyecto vinculado ya tiene la migración 20261216 aplicada mediante SQL, el almacén privado editorial-files, la función instagram-publish, ambos inicios de OAuth avanzado con solicitud del permiso y la tarea por minuto. El historial de migraciones de la CLI estaba vacío. Comprobar el esquema antes de volver a aplicar SQL. La activación de publicaciones es independiente de los controles de cuentas de 20261215.
+
+| Requisito | Estado | Implementación y comprobación |
+|---|---|---|
+| R01 | Completado | Cabecera compacta con ilustración de una pieza editorial y una marca de aprobación. Animación de entrada con movimiento reducido y revisión en Chromium. |
+| R02 | Parcial | Misma agenda, fechas, estados y enlaces en ambas vistas. Infraestructura activa. La concesión efectiva de Meta y la publicación externa quedan pendientes de comprobar. |
+| R03 | Completado | Podios de reels por vistas y carruseles por guardados. Oportunidades por menor engagement. Pruebas de empates, ceros, datos ausentes y revisión visual. |
+| R04 | Completado | Conclusiones por formato, día y franja horaria calculadas sobre la selección. Se comprobaron medias, empates y grupos pequeños. |
+| R05 | Completado | Diagnóstico separado, enlaces a las piezas y propuestas de comparación. Diferencias expresadas en puntos porcentuales. |
+| R06 | Completado | Propuestas plegadas al entrar. La primera apertura monta el contenido y las siguientes conservan su estado. Apertura con Intro y cierre con Esc verificados. |
+| R07 | Completado | Dos pestañas con flechas, Inicio y Fin. Pruebas de borradores, selección y cambio de cuenta. |
+| R08 | Completado | Accesos de creación, calendario, programadas y selector de borradores. Alta y posterior revisión de una publicación con servicios aislados. |
+| R09 | Completado | Resumen estadístico en filtros. Comprobada la suma completa de 200 reels con 24 visibles. |
+| R10 | Completado | Miniatura y desglose de Resumen, totales y vista previa bajo demanda. Probada apertura y cierre. |
+| R11 | Completado | Índice paginado al entrar en Explora. Tarjetas y referencias multimedia en lotes de 24. Observador de desplazamiento y botón accesible. Verificación con 600 registros locales y API simulada con 1.003. |
+| R12 | Completado | Resultados directamente en la página, contador y estados de carga, error y fin. Comprobados búsqueda, orden y cambio de muestra. |
+
+### Autorización
+
+La interfaz anterior convertía cualquier fallo de lectura de publication_orders en el mismo mensaje. La tabla faltaba en el proyecto, junto con el ejecutor y la función de envío. Se comprobó la actividad del programador en la base vinculada y la respuesta CORS en los dos dominios de Vercel. El servidor rechazó peticiones sin sesión. Se verificaron creación de la orden, rechazo de duplicados e invalidación al editar con una transacción de prueba revertida. Después había cero órdenes y una publicación programada. Las pruebas del flujo visual emplearon respuestas controladas y las del envío sustituyeron la red por respuestas de prueba.
+
+La publicación existente estaba vinculada a Drive y su hora ya había pasado. Para autorizarla hay que establecer una fecha futura y adjuntar el archivo desde Ver publicación. Si falta el permiso instagram_content_publish, el titular tendrá que renovar la autorización de Meta y la configuración de inicio de sesión deberá admitir el permiso. Solo una orden confirmada y vigente puede ser reservada al llegar su hora. Se aplican las reglas de ejecución y revisión descritas arriba. Durante la validación no se envió contenido real.
+
+### Exploración y resultados
+
+La versión anterior montaba todas las tarjetas, invertía el orden solicitado y traía las URL en la consulta general. Con 600 registros locales, Chromium a 1440 px pasó de 600 tarjetas y 8.818 elementos a 24 y 1.484. El siguiente lote llegó a 48 tarjetas. En el filtro de reels se mostraron 24 de 200, con 1.059.700 vistas correspondientes a los 200. La segunda prueba recorrió un índice remoto simulado de 1.003 registros, comprobó 48 títulos sin duplicados, encontró la última pieza y cambió a una cuenta con dos registros. La lectura de referencias de medios se limitó a 24 por petición. Estos recuentos miden trabajo inicial y carga gradual. No se midieron fotogramas por segundo ni tiempos de la red real.
+
+El índice de texto y métricas se conserva completo en memoria para filtrar y calcular las estadísticas. Las tarjetas ya recorridas permanecen montadas para mantener la posición, con renderizado diferido fuera de pantalla. El engagement es la media de los porcentajes individuales de interacciones sobre visualizaciones calculables. Los valores ausentes y las tasas sin denominador se excluyen. Se requieren dos grupos de dos o más casos y se descartan empates a la precisión mostrada. La hora se agrupa en franjas y se analiza por separado del día. Las publicaciones antiguas pueden conservar ceros importados sin metadatos de disponibilidad.
+
+Validación integrada con 50 pruebas, TypeScript, Vite, análisis estático, SQL aislado e inspección en Chromium a 320, 390, 768, 1024, 1440 y 1920 px. Ocho avisos previos del analizador y un aviso de tamaño del paquete. Quedan la verificación con una cuenta real que conceda permisos de publicación y la comprobación externa del envío, excluida de estas pruebas.
