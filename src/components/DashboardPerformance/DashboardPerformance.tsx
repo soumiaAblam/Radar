@@ -2,8 +2,12 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { interactionCount, monthlyFollowers, monthlyPublicationCounts, standoutPosts, type DashboardPost } from '../../lib/dashboardAnalytics'
 import type { DailyMetrics } from '../../types/metrics'
+import type { RadarAccount } from '../../context/AccountContext'
+import DashboardSummaryAi from '../DashboardSummaryAi/DashboardSummaryAi'
+import DashboardGrowthPlan from '../DashboardGrowthPlan/DashboardGrowthPlan'
+import GrowthTracking from '../GrowthTracking/GrowthTracking'
 
-type Props = { posts: DashboardPost[]; daily: DailyMetrics[]; loading: boolean; error: string }
+type Props = { account: RadarAccount; posts: DashboardPost[]; daily: DailyMetrics[]; loading: boolean; error: string }
 type Period = 'all' | '30' | '90'
 const formatNumber = (value: number) => new Intl.NumberFormat('es-ES').format(value)
 const prettyDate = (date: string | null) => date && !Number.isNaN(new Date(date).getTime()) ? new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(date)) : 'Fecha no disponible'
@@ -49,7 +53,7 @@ function PostCard({ post, reasons, rank }: { post: DashboardPost; reasons?: stri
   return <article className="premium-post"><PostVisual post={post} /><div className="premium-post__body"><div className="premium-post__eyebrow">{rank && <span className="premium-post__rank">#{String(rank).padStart(2, '0')}</span>}<span>{prettyDate(post.publishedAt)}</span><span>·</span><span>{post.format === 'reel' ? 'Reel' : post.format === 'carousel' ? 'Carrusel' : post.format === 'story' ? 'Historia' : 'Imagen'}</span></div>{reasons && <div className="premium-post__badges">{reasons.map((reason) => <span key={reason}>✦ {reason}</span>)}</div>}<h3>{post.title || 'Publicación de Instagram'}</h3><div className="premium-post__metrics">{metrics(post).map((metric) => <span key={metric.label} aria-label={`${metric.label}: ${metric.value === null ? 'sin datos' : formatNumber(metric.value)}`}><i aria-hidden="true">{metric.icon}</i> {metric.value === null ? '—' : formatNumber(metric.value)}</span>)}</div></div></article>
 }
 
-export default function DashboardPerformance({ posts, daily, loading, error }: Props) {
+export default function DashboardPerformance({ account, posts, daily, loading, error }: Props) {
   const [period, setPeriod] = useState<Period>('all')
   const [now] = useState(() => Date.now())
   const periodPosts = useMemo(() => {
@@ -87,6 +91,9 @@ export default function DashboardPerformance({ posts, daily, loading, error }: P
       <div className="premium-charts"><article className="premium-panel premium-chart-card"><div className="premium-card-head"><div><p className="premium-kicker">EL PULSO DE TU CONTENIDO</p><h3>Interacciones por publicación</h3><p>Desde tus publicaciones hasta hoy · {label}</p></div><span className="premium-chart-tag"><i /> Interacciones</span></div>{interactionVariation !== null && <p className="premium-comparison">{interactionVariation > 0 ? '+' : ''}{interactionVariation.toFixed(1).replace('.', ',')}% <span>promedio de las {comparisonSize} publicaciones más recientes frente a las {comparisonSize} anteriores</span></p>}<InteractionsChart posts={periodPosts} now={now} /></article><article className="premium-panel premium-chart-card"><div className="premium-card-head"><div><p className="premium-kicker">CONSISTENCIA QUE SUMA</p><h3>Tu ritmo de publicación</h3><p>Últimos 12 meses</p></div><span className="premium-chart-icon">▥</span></div><MonthlyChart posts={posts} /></article></div></>}
     </section>
 
+    <DashboardSummaryAi key={account.id} account={account} posts={posts} daily={daily} loading={loading} error={error} />
+    <DashboardGrowthPlan key={account.id} account={account} posts={posts} loading={loading} error={error} />
+    <GrowthTracking key={account.id} account={account} posts={posts} loading={loading} error={error} />
     <section className="premium-featured" aria-labelledby="featured-title"><div className="premium-section-head"><div><h2 id="featured-title">Contenido que deja huella<span className="premium-dot">.</span></h2></div><Link className="premium-text-link" to="/publicaciones">Ver publicaciones <span>↗</span></Link></div>
     {loading ? <div className="premium-loading" role="status">Cargando publicaciones…</div> : <><div className="premium-subhead"><h2>El top 3 de tu contenido</h2></div>{top.length ? <div className="premium-post-grid">{top.map((post, index) => <PostCard key={post.id} post={post} rank={index + 1} />)}</div> : <div className="premium-empty"><span className="premium-empty__icon">✧</span><div><strong>Aún no hay un top de publicaciones.</strong><p>Cuando haya publicaciones con interacciones registradas, podrás descubrir cuáles destacan.</p></div></div>}
     <div className="premium-subhead premium-subhead--stars"><h2>Las estrellas del feed</h2></div>{leaders.length ? <div className="premium-post-grid">{leaders.map(({ post, reasons }) => <PostCard key={post.id} post={post} reasons={reasons} />)}</div> : <div className="premium-empty"><span className="premium-empty__icon premium-empty__icon--pink">✦</span><div><strong>Tus próximas estrellas aparecerán aquí.</strong><p>Necesitamos comentarios, visualizaciones o likes registrados para identificar las publicaciones destacadas.</p></div></div>}</>}

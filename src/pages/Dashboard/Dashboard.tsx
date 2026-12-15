@@ -90,11 +90,11 @@ function DashboardPage() {
   }
 
   return <div className="dashboard-layout"><Sidebar /><div className="dashboard-shell"><Header title="Resumen" showPeriod={false} /><main className="dashboard-content summary-page premium-summary">
-    <DashboardPerformance posts={posts} daily={dailyRecords} loading={loading} error={error} />
+    <DashboardPerformance account={selectedAccount} posts={posts} daily={dailyRecords} loading={loading} error={error} />
     <EditorialAgenda account={selectedAccount} mode="upcoming" />
     <DashboardGoals key={selectedAccount.id} accountId={selectedAccount.id} />
     <details className="premium-manual"><summary><span>＋</span> Registrar métricas manuales <small>Seguidores, alcance y otros datos</small></summary><DataCollection records={dailyRecords} onSave={saveRecord} /></details>
-    <details className="premium-manual"><summary><span>✦</span> Diagnóstico y plan semanal <small>Consulta el análisis anterior</small></summary><div className="premium-legacy"><WeeklyDiagnosis recordCount={dailyRecords.length} analysis={analysis} /><WeeklyPlan records={dailyRecords} /></div></details>
+    <section className="premium-manual" aria-labelledby="weekly-diagnosis-title"><h2 id="weekly-diagnosis-title" className="premium-manual__heading"><span aria-hidden="true">✦</span> Diagnóstico y plan semanal</h2><div className="premium-legacy"><WeeklyDiagnosis recordCount={dailyRecords.length} analysis={analysis} /><WeeklyPlan records={dailyRecords} /></div></section>
     <footer className="premium-summary__footer"><span>RETORIKA <strong>RADAR</strong></span><span>Un paso más cerca de crecer. ✦</span></footer>
   </main></div></div>
 }
