@@ -1,3 +1,4 @@
+import { useDismiss } from '../../lib/useDismiss'
 import { useState, type FormEvent } from 'react'
 import type { AudienceMetrics } from '../../types/audience'
 import './audience-data-collection.css'
@@ -32,8 +33,9 @@ function AudienceDataCollection({ records, onSave }: AudienceDataCollectionProps
     setMessage(`Datos de audiencia del ${metrics.date} guardados en este navegador.`)
   }
 
+  const panel = useDismiss<HTMLElement>(isFormOpen, () => setIsFormOpen(false))
   return (
-    <section className="audience-data-collection" aria-labelledby="audience-data-title">
+    <section ref={panel} className="audience-data-collection" aria-labelledby="audience-data-title">
       <header>
         <div><p>FUENTE DE DATOS</p><h2 id="audience-data-title">Registra los datos de tu audiencia</h2></div>
         <span>{records.length} registros</span>

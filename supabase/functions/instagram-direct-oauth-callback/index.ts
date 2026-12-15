@@ -42,7 +42,7 @@ Deno.serve(async (request) => {
   const admin = createClient(supabaseUrl, serviceRoleKey)
   const { data: oauthState, error: stateError } = await admin
     .from('instagram_oauth_states')
-    .select('id, user_id')
+    .select('id, target_account_id, user_id')
     .eq('state_hash', await sha256(state))
     .is('used_at', null)
     .gt('expires_at', new Date().toISOString())
@@ -53,7 +53,7 @@ Deno.serve(async (request) => {
     .from('instagram_oauth_states')
     .update({ used_at: new Date().toISOString() })
     .eq('id', oauthState.id)
-    .is('used_at', null)
+    .is('used_at', null).select('id').single()
   if (consumeError) return redirect(appOrigin, 'error', 'state_unavailable')
 
   try {
@@ -98,7 +98,7 @@ Deno.serve(async (request) => {
       .select('id, user_id')
       .eq('instagram_user_id', instagramUserId)
       .maybeSingle()
-    if (existingError || (existingAccount && existingAccount.user_id !== oauthState.user_id)) {
+    if (existingError || (oauthState.target_account_id && existingAccount?.id !== oauthState.target_account_id) || (existingAccount && existingAccount.user_id !== oauthState.user_id)) {
       throw new Error('La cuenta ya pertenece a otro usuario de RADAR.')
     }
 

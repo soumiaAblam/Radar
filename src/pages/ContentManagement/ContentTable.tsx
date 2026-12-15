@@ -1,3 +1,4 @@
+import Icon from '../../components/Icon'
 import { Fragment, useEffect, useState } from 'react'
 import { parseDriveUrl, statusNames, type ContentEvent, type ContentItem, type ContentStatus } from '../../lib/contentManagement'
 import ContentThumbnail from './ContentThumbnail'
@@ -25,7 +26,7 @@ export default function ContentTable(props: Props) {
       const event = events.find((entry) => entry.id === item.event_id)
       const previous = visible[index - 1]
       const showFolder = props.groupFolders && (!previous || previous.drive_folder_path !== item.drive_folder_path || previous.drive_root_folder_id !== item.drive_root_folder_id)
-      return <Fragment key={item.id}>{showFolder && <tr className="cm-list-folder"><th colSpan={10} scope="rowgroup">▱ {item.drive_folder_path || 'Añadidos manualmente'}</th></tr>}<tr>
+      return <Fragment key={item.id}>{showFolder && <tr className="cm-list-folder"><th colSpan={10} scope="rowgroup"><Icon name="folder"/> {item.drive_folder_path || 'Añadidos manualmente'}</th></tr>}<tr>
         <td><input type="checkbox" aria-label={`Seleccionar ${item.title}`} checked={selected.includes(item.id)} onChange={(e) => props.onSelect(item.id, e.target.checked)} /></td>
         <td><button type="button" className="cm-list-preview" aria-label={`Ver detalles de ${item.title}`} onClick={() => props.onDetail(item)}><ContentThumbnail item={item} accountId={accountId} /></button></td>
         <td><button type="button" className="cm-list-title" onClick={() => props.onDetail(item)}>{item.title}</button><div>{item.topics.map((topic) => <span className="cm-topic" key={topic}>{topic}</span>)}</div></td>
@@ -35,7 +36,7 @@ export default function ContentTable(props: Props) {
         <td>{item.drive_url && parseDriveUrl(item.drive_url).valid ? <a className="cm-drive-link" href={item.drive_url} target="_blank" rel="noopener noreferrer">Ver en Drive ↗</a> : '—'}</td>
         <td><select className={`cm-status cm-status--${item.status}`} aria-label={`Estado de ${item.title}`} value={item.status} onChange={(e) => props.onStatus(item, e.target.value as ContentStatus)} disabled={busy}>{Object.entries(statusNames).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></td>
         <td>{dateLabel(item.scheduled_date)}{item.scheduled_date && item.scheduled_time && <small className="cm-list-location">{item.scheduled_time.slice(0, 5)}</small>}</td>
-        <td><div className="cm-list-actions"><button type="button" onClick={() => props.onEdit(item)}>Editar ficha</button><details><summary aria-label={`Más acciones para ${item.title}`}>⋯</summary><div>{item.status === 'pending' && <button type="button" disabled={busy} onClick={() => props.onChoose(item)}>Planificar en la agenda</button>}{item.status === 'selected' && <button type="button" disabled={busy} onClick={() => props.onStartEditing(item)}>Planificar en la agenda</button>}<button type="button" onClick={() => props.onDuplicate(item)}>Duplicar</button><button type="button" onClick={() => props.onRemove(item)}>Eliminar</button></div></details></div></td>
+        <td><div className="cm-list-actions"><button type="button" onClick={() => props.onEdit(item)}>Editar ficha</button><details><summary aria-label={`Más acciones para ${item.title}`}>⋯</summary><div>{item.status === 'pending' && <button type="button" disabled={busy} onClick={() => props.onChoose(item)}>Planificar en la agenda</button>}{item.status === 'selected' && <button type="button" disabled={busy} onClick={() => props.onStartEditing(item)}>Planificar en la agenda</button>}<button type="button" onClick={() => props.onDuplicate(item)}>Duplicar</button><button type="button" onClick={() => props.onRemove(item)}><Icon name="trash" size={16}/> Eliminar</button></div></details></div></td>
       </tr></Fragment>
     })}</tbody></table></div>
     <div className="cm-list-pagination"><span>Mostrando {current * pageSize + 1}–{Math.min((current + 1) * pageSize, items.length)} de {items.length} contenidos</span><div><button type="button" disabled={current === 0} onClick={() => setPage(current - 1)}>Anterior</button><span>Página {current + 1} de {Math.ceil(items.length / pageSize)}</span><button type="button" disabled={(current + 1) * pageSize >= items.length} onClick={() => setPage(current + 1)}>Siguiente</button></div></div>

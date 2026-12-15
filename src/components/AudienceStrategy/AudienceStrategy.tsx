@@ -1,3 +1,5 @@
+import { useDismiss } from '../../lib/useDismiss'
+import Icon from '../../components/Icon'
 import { useState, type FormEvent } from 'react'
 import { audienceFields, type AudienceProfile } from '../../lib/audienceStrategy'
 import { ensureDemoSession, supabase } from '../../lib/supabase'
@@ -13,6 +15,7 @@ export default function AudienceStrategy({ profile, onSave, account, latest }: P
   const [message, setMessage] = useState('')
   const [result, setResult] = useState<{ plan:Plan; signature:string } | null>(null)
   const [planLoading, setPlanLoading] = useState(false), [planError, setPlanError] = useState('')
+  const dismissRef = useDismiss<HTMLFormElement>(editing, () => { if ((JSON.stringify(profile) === JSON.stringify(draft) || window.confirm('¿Descartar los cambios del perfil?'))) setEditing(false) })
   const filled = audienceFields.filter(({ key }) => profile[key].trim())
   const signature = JSON.stringify({ profile, latest })
   const plan = result?.signature === signature ? result.plan : null
@@ -38,11 +41,11 @@ export default function AudienceStrategy({ profile, onSave, account, latest }: P
   }
   return <section className="aud-card aud-target" aria-labelledby="aud-target-title">
     <div className="aud-section-head"><div><h2 id="aud-target-title">Audiencia deseada</h2></div>
-      {!editing && <button className="aud-button aud-button--outline" type="button" onClick={() => { setDraft(profile); setMessage(''); setEditing(true) }}>{filled.length ? '✎  Editar perfil' : '+  Definir perfil'}</button>}</div>
-    {editing ? <form className="aud-profile-form" onSubmit={save}>
+      {!editing && <button className="aud-button aud-button--outline" type="button" onClick={() => { setDraft(profile); setMessage(''); setEditing(true) }}><Icon name={filled.length ? 'edit' : 'plus'}/> {filled.length ? 'Editar perfil' : 'Definir perfil'}</button>}</div>
+    {editing ? <form className="aud-profile-form" ref={dismissRef} onSubmit={save}>
       {audienceFields.map(({ key, label, placeholder }) => <label key={key}>{label}<textarea rows={2} maxLength={500} placeholder={placeholder} value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} /></label>)}
       <div className="aud-form-actions"><button className="aud-button" type="submit">Guardar perfil</button><button className="aud-button aud-button--outline" type="button" onClick={() => setEditing(false)}>Cancelar</button></div>
-    </form> : filled.length ? <div className="aud-profile-grid">{audienceFields.map(({ key, label }) => <div key={key}><span>{label}</span><strong>{profile[key] || 'Sin definir'}</strong></div>)}</div> : <div className="aud-empty aud-empty--pink"><span aria-hidden="true">✦</span><div><strong>Tu perfil estratégico empieza aquí</strong><p>Añade edad, ubicación, intereses y necesidades para poder contrastarlos con los datos reales disponibles.</p></div></div>}
+    </form> : filled.length ? <div className="aud-profile-grid">{audienceFields.map(({ key, label }) => <div key={key}><span>{label}</span><strong>{profile[key] || 'Sin definir'}</strong></div>)}</div> : <div className="aud-empty aud-empty--pink"><span aria-hidden="true"><Icon name="sparkle"/></span><div><strong>Tu perfil estratégico empieza aquí</strong><p>Añade edad, ubicación, intereses y necesidades para poder contrastarlos con los datos reales disponibles.</p></div></div>}
     {message && <p className="aud-footnote" role="status">{message}</p>}
     <div className="aud-target-plan"><div className="aud-target-plan__head"><div><h3>Cómo llegar a esta audiencia</h3><p>Recibe una propuesta de etapas y acciones para poner a prueba.</p></div><button className="aud-button" type="button" disabled={!filled.length || account.source !== 'instagram' || planLoading || editing} onClick={() => void generatePlan()}>{planLoading ? 'Preparando plan…' : plan ? 'Actualizar plan con IA' : '✦ Crear plan con IA'}</button></div>
       <p className="aud-target-plan__privacy">Para crear el plan, Gemini recibe tu perfil, el último registro manual y métricas de hasta 40 publicaciones. Sin contraseñas ni tokens.</p>

@@ -1,3 +1,5 @@
+import Icon from '../../components/Icon'
+import { useDismiss } from '../../lib/useDismiss'
 import { useState, type ReactNode } from 'react'
 import './radar-flip-card.css'
 
@@ -35,9 +37,10 @@ export default function RadarFlipCard({ title, children, tone, illustration }: P
   const [hovered, setHovered] = useState(false)
   const [pinned, setPinned] = useState(false)
   const open = hovered || pinned
-  return <button type="button" className={`radar-flip ${tone ? `radar-flip--${tone}` : ''} ${open ? 'is-open' : ''}`} aria-expanded={open} onPointerEnter={(event) => { if (event.pointerType === 'mouse') setHovered(true) }} onPointerLeave={(event) => { if (event.pointerType === 'mouse') setHovered(false) }} onClick={() => setPinned((value) => !value)}>
+  const panel = useDismiss<HTMLButtonElement>(open, () => { setHovered(false); setPinned(false) })
+  return <button ref={panel} type="button" className={`radar-flip ${tone ? `radar-flip--${tone}` : ''} ${open ? 'is-open' : ''}`} aria-expanded={open} onPointerEnter={(event) => { if (event.pointerType === 'mouse') setHovered(true) }} onPointerLeave={(event) => { if (event.pointerType === 'mouse') setHovered(false) }} onClick={() => setPinned((value) => !value)}>
     <span className="radar-flip__inner">
-      <span className="radar-flip__face radar-flip__front" aria-hidden={open}><span className="radar-flip__accent" /><span className="radar-flip__heading"><span className="radar-flip__title">{title}</span><CardIllustration kind={illustration ?? illustrationFor(title)} /></span><span className="radar-flip__hint">Ver información <span aria-hidden="true">↗</span></span></span>
+      <span className="radar-flip__face radar-flip__front" aria-hidden={open}><span className="radar-flip__accent" /><span className="radar-flip__heading"><span className="radar-flip__title">{title}</span><CardIllustration kind={illustration ?? illustrationFor(title)} /></span><span className="radar-flip__hint">Ver información <span aria-hidden="true"><Icon name="arrow"/></span></span></span>
       <span className="radar-flip__face radar-flip__back" aria-hidden={!open}><span className="radar-flip__back-title">{title}</span><span className="radar-flip__content">{children}</span><span className="radar-flip__hint">Pulsa para fijar o cerrar</span></span>
     </span>
   </button>

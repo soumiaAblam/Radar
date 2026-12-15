@@ -1,3 +1,4 @@
+import Icon from '../../components/Icon'
 import { useEffect, useState } from 'react'
 import AudienceAI from '../../components/AudienceAI/AudienceAI'
 import AudienceReal, { type AudiencePost } from '../../components/AudienceReal/AudienceReal'
@@ -53,7 +54,7 @@ function AudienceContent() {
     <nav className="aud-guide" aria-label="Cómo usar Audiencia">
       <a href="#aud-target-title"><span>🎯</span><strong>Define tu público</strong><small>¿A quién quieres llegar?</small></a>
       <a href="#aud-real-title"><span>👥</span><strong>Conoce tu comunidad</strong><small>Revisa los datos disponibles</small></a>
-      <a href="#aud-ai-title"><span>✦</span><strong>Descubre qué hacer</strong><small>Compara y analiza con IA</small></a>
+      <a href="#aud-ai-title"><span><Icon name="sparkle"/></span><strong>Descubre qué hacer</strong><small>Compara y analiza con IA</small></a>
     </nav>
     <AudienceStrategy profile={profile} onSave={saveProfile} account={selectedAccount} latest={records.at(-1)} />
     <AudienceReal account={selectedAccount} records={records} onSave={saveRecord} posts={posts} loading={loading} error={error} />

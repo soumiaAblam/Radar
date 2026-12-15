@@ -1,3 +1,6 @@
+import SectionHeading from '../SectionHeading'
+import Icon from '../Icon'
+import { useDismiss } from '../../lib/useDismiss'
 import { useState, type FormEvent } from 'react'
 import { localDateKey } from '../../lib/dashboardAnalytics'
 
@@ -18,6 +21,17 @@ export default function DashboardGoals({ accountId }: { accountId: string }) {
   const [notice, setNotice] = useState('')
   const [today] = useState(() => localDateKey(new Date()))
 
+  const close = () => {
+    const original = goals.find(g => g.id === editingId)
+    const changed = original ? Object.entries(draft).some(([key,value]) => {
+      const field = original[key as keyof Goal]
+      return value !== (Array.isArray(field) ? field.join('\n') : String(field))
+    }) : JSON.stringify(draft) !== JSON.stringify(blank)
+    if (!changed || window.confirm('¿Descartar los cambios del objetivo?')) {
+      setOpen(false); setEditingId(null); setDraft(blank); setNotice('')
+    }
+  }
+  const form = useDismiss<HTMLFormElement>(open, close)
   const edit = (goal: Goal) => {
     setDraft({ ...goal, target: String(goal.target), current: String(goal.current), steps: goal.steps.join('\n') })
     setEditingId(goal.id)
@@ -37,18 +51,19 @@ export default function DashboardGoals({ accountId }: { accountId: string }) {
     try {
       localStorage.setItem(storageKey, JSON.stringify(next))
       setGoals(next)
-      setNotice('Objetivo guardado en este navegador.')
+      setNotice('Objetivo guardado.')
       setOpen(false)
       setDraft(blank)
       setEditingId(null)
     } catch { setNotice('No se ha podido guardar el objetivo en este navegador.') }
   }
 
-  return <section className="summary-goals premium-panel" aria-labelledby="monthly-goals-title">
-    <div className="premium-section-head"><div className="summary-goals__heading"><span className="summary-goals__heading-icon" aria-hidden="true">◎</span><h2 id="monthly-goals-title">Objetivos del mes<span className="premium-dot">.</span></h2></div><button type="button" className="premium-action" onClick={() => { setDraft(blank); setEditingId(null); setOpen(true); setNotice('') }}>＋ Crear objetivo</button></div>
-    <p className="summary-goals__storage">Guardados para esta cuenta en este navegador. El progreso se actualiza manualmente.</p>
-    {open && <form className="summary-goal-form" onSubmit={save}>
-      <div className="summary-goal-form__heading"><h3>{editingId ? 'Editar objetivo' : 'Nuevo objetivo'}</h3><button type="button" onClick={() => { setOpen(false); setEditingId(null); setNotice('') }} aria-label="Cerrar formulario">×</button></div>
+  return <section className="summary-goals" aria-labelledby="monthly-goals-title">
+    <SectionHeading icon="target" id="monthly-goals-title" title="Objetivos del mes">
+      {!!goals.length && !open && <button className="premium-action" type="button" onClick={() => { setOpen(true); setNotice('') }}><Icon name="plus"/> Crear objetivo</button>}
+    </SectionHeading>
+    {open && <form ref={form} className="summary-goal-form" onSubmit={save}>
+      <div className="summary-goal-form__heading"><h3>{editingId ? 'Editar objetivo' : 'Nuevo objetivo'}</h3><button type="button" onClick={close} aria-label="Cerrar formulario">×</button></div>
       <div className="summary-goal-form__grid">
         <label className="summary-goal-form__wide">Objetivo<input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} placeholder="Ej. Aumentar las interacciones" maxLength={100} required /></label>
         <label>Meta<input type="number" min="0.01" step="any" value={draft.target} onChange={(event) => setDraft({ ...draft, target: event.target.value })} required /></label>
@@ -61,11 +76,11 @@ export default function DashboardGoals({ accountId }: { accountId: string }) {
       <button className="premium-action" type="submit">{editingId ? 'Guardar cambios' : 'Guardar objetivo'}</button>
     </form>}
     {notice && <p className="summary-goals__notice" role="status">{notice}</p>}
-    {goals.length === 0 && !open ? <div className="premium-empty premium-empty--goals"><span className="premium-empty__icon">↗</span><div><strong>Un buen plan empieza con una meta.</strong><p>Define tu primer objetivo, la fecha y los pasos que te ayudarán a conseguirlo.</p><button type="button" className="premium-text-button" onClick={() => { setOpen(true); setNotice('') }}>Crear mi primer objetivo <span>→</span></button></div></div>
+    {goals.length === 0 && !open ? <div className="premium-empty premium-empty--goals"><span className="premium-empty__icon" aria-hidden="true"><Icon name="target" size={46}/><Icon name="plus" size={20}/></span><div><strong>Un buen plan empieza con una meta.</strong><p>Define tu primer objetivo, la fecha y los pasos que te ayudarán a conseguirlo.</p><button type="button" className="premium-text-button" onClick={() => { setOpen(true); setNotice('') }}><Icon name="plus"/> Crear mi primer objetivo</button></div></div>
       : <div className="summary-goals__grid">{goals.map((goal) => {
         const percent = Math.min(100, Math.max(0, Math.round(goal.current / goal.target * 100)))
         const status = goal.current >= goal.target ? 'Conseguido' : goal.due < today ? 'Fecha vencida' : goal.current > 0 ? 'En progreso' : 'Por empezar'
-        return <article key={goal.id} className="summary-goal"><div className="summary-goal__top"><span className={`summary-priority summary-priority--${goal.priority}`}>Prioridad {goal.priority}</span><button type="button" onClick={() => edit(goal)} aria-label={`Editar ${goal.title}`}>Editar ↗</button></div><h3>{goal.title}</h3><div className="summary-goal__meta"><span className="summary-goal__due">◷ Hasta {new Date(`${goal.due}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}</span><span className={`summary-goal__status${status === 'Conseguido' ? ' summary-goal__status--done' : status === 'Fecha vencida' ? ' summary-goal__status--late' : ''}`}>{status}</span></div><div className="summary-goal__progress-label"><div><span>Progreso</span><strong>{percent}%</strong></div><span>{goal.current.toLocaleString('es-ES')} / {goal.target.toLocaleString('es-ES')} {goal.unit}</span></div><div className="summary-goal__track" role="progressbar" aria-label={`Progreso de ${goal.title}`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percent}%` }} /></div>{goal.steps.length > 0 && <ul>{goal.steps.map((step, i) => <li key={`${step}-${i}`}><span>↗</span>{step}</li>)}</ul>}</article>
+        return <article key={goal.id} className="summary-goal"><div className="summary-goal__top"><span className={`summary-priority summary-priority--${goal.priority}`}>Prioridad {goal.priority}</span><button type="button" disabled={open} onClick={() => edit(goal)} aria-label={`Editar ${goal.title}`}><Icon name="edit" size={16}/> Editar</button></div><h3>{goal.title}</h3><div className="summary-goal__meta"><span className="summary-goal__due"><Icon name="calendar" size={16}/> Hasta {new Date(`${goal.due}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}</span><span className={`summary-goal__status${status === 'Conseguido' ? ' summary-goal__status--done' : status === 'Fecha vencida' ? ' summary-goal__status--late' : ''}`}>{status}</span></div><div className="summary-goal__progress-label"><div><span>Progreso</span><strong>{percent}%</strong></div><span>{goal.current.toLocaleString('es-ES')} / {goal.target.toLocaleString('es-ES')} {goal.unit}</span></div><div className="summary-goal__track" role="progressbar" aria-label={`Progreso de ${goal.title}`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percent}%` }} /></div>{goal.steps.length > 0 && <ul>{goal.steps.map((step, i) => <li key={`${step}-${i}`}><Icon name="arrow" size={15}/>{step}</li>)}</ul>}</article>
       })}</div>}
   </section>
 }

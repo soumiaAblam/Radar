@@ -64,6 +64,7 @@ test('Hoy distingue el espacio no disponible de un plan con cero tareas', () => 
     'react/jsx-runtime': require('react/jsx-runtime'),
     react: React,
     '../../lib/radarWorkspace': { todayKey: () => '2026-11-16', useRadarClock: () => fixed },
+    '../../components/Icon': loadTypescript('src/components/Icon.tsx', { 'react/jsx-runtime': require('react/jsx-runtime') }),
     './RadarActions': { __esModule: true, default: () => null },
   })
   const workspace = { actions: [], experiments: [], activity: [], loading: false, available: false, busy: false }
@@ -80,6 +81,7 @@ test('Hoy calcula el avance solo con el plan actual y presenta tendencias sin in
     'react/jsx-runtime': require('react/jsx-runtime'),
     react: React,
     '../../lib/radarWorkspace': { todayKey: () => '2026-11-16', useRadarClock: () => fixed, sourceLabel: { user: 'Creada por ti' } },
+    '../../components/Icon': loadTypescript('src/components/Icon.tsx', { 'react/jsx-runtime': require('react/jsx-runtime') }),
     './RadarActions': { __esModule: true, default: () => React.createElement('div', null, 'Tu plan de hoy') },
   })
   const workspace = { actions: [

@@ -1,3 +1,7 @@
+import ContentThumbnail from '../../pages/ContentManagement/ContentThumbnail'
+import { uploadVisual } from '../../lib/editorialMedia'
+import Icon from '../Icon'
+import Modal from '../../components/Modal'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { RadarAccount } from '../../context/AccountContext'
 import { parseDriveUrl, type ContentItem } from '../../lib/contentManagement'
@@ -34,16 +38,18 @@ function recommendation(history: History[], date: string, format: string, zone: 
   return total >= 3 && best ? { time: `${String(best[0]).padStart(2, '0')}:00`, count: best[1].count, total } : null
 }
 
-export default function TodayContentEditor({ item, account, zone, onClose, onSaved }: Props) {
+export default function TodayContentEditor({ item: original, account, zone, onClose, onSaved }: Props) {
+  const [item] = useState(original)
   const initial = splitCaption(item.description || '')
   const [description, setDescription] = useState(initial.description), [hashtags, setHashtags] = useState(initial.hashtags)
   const [script, setScript] = useState(item.notes || '')
   const [date, setDate] = useState(item.scheduled_date || ''), [time, setTime] = useState(item.scheduled_time?.slice(0, 5) || '')
-  const [format, setFormat] = useState('reel'), [history, setHistory] = useState<History[]>([])
+  const [file, setFile] = useState<File | null>(null)
+  const [format, setFormat] = useState(item.media_kind === 'image' ? 'image' : 'reel'), [history, setHistory] = useState<History[]>([])
   const [historyError, setHistoryError] = useState(false), [historyLoading, setHistoryLoading] = useState(true)
   const [busy, setBusy] = useState(false), [generating, setGenerating] = useState(false), [message, setMessage] = useState('')
   const closeEditor = () => {
-    const changed = description !== initial.description || hashtags !== initial.hashtags || script !== (item.notes || '') || date !== (item.scheduled_date || '') || time !== (item.scheduled_time?.slice(0, 5) || '')
+    const changed = file || description !== initial.description || hashtags !== initial.hashtags || script !== (item.notes || '') || date !== (item.scheduled_date || '') || time !== (item.scheduled_time?.slice(0, 5) || '')
     if (!changed || window.confirm('¿Cerrar el editor? Se perderán los cambios que no hayas guardado.')) onClose()
   }
   useEffect(() => {
@@ -64,11 +70,6 @@ export default function TodayContentEditor({ item, account, zone, onClose, onSav
     void load()
     return () => { active = false }
   }, [account.id])
-  useEffect(() => {
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !busy && !generating) closeEditor() }
-    document.addEventListener('keydown', escape)
-    return () => document.removeEventListener('keydown', escape)
-  })
   const suggestion = useMemo(() => { try { return recommendation(history, date, format, zone) } catch { return null } }, [history, date, format, zone])
   const generate = async () => {
     if ((description || hashtags) && !window.confirm('La sugerencia sustituirá la descripción y los hashtags del editor. ¿Continuar?')) return
@@ -92,27 +93,32 @@ export default function TodayContentEditor({ item, account, zone, onClose, onSav
     setBusy(true); setMessage('')
     try {
       await ensureDemoSession()
-      const result = await supabase.from('editorial_content').update({ description:caption, notes:script, scheduled_date:date, scheduled_time:time, updated_at:new Date().toISOString() }).eq('account_id', account.id).eq('id', item.id).eq('status', 'scheduled').eq('updated_at', item.updated_at).select('id').maybeSingle()
+      const media_path = file ? await uploadVisual(account.id, file, item.media_kind ?? 'video') : undefined
+      const result = await supabase.from('editorial_content').update({ media_path, description:caption, notes:script, scheduled_date:date, scheduled_time:time, updated_at:new Date().toISOString() }).eq('account_id', account.id).eq('id', item.id).eq('status', 'scheduled').eq('updated_at', item.updated_at).select('id').maybeSingle()
       if (result.error) throw result.error
       if (!result.data) { setMessage('Este contenido ha cambiado en otra ventana. Cierra el editor y vuelve a abrirlo para no sobrescribir los cambios.'); return }
       onSaved()
-    } catch { setMessage('No se pudieron guardar los cambios. Comprueba la conexión e inténtalo de nuevo.') } finally { setBusy(false) }
+    } catch (error) { setMessage(error instanceof Error && error.name === 'VisualError' ? error.message : 'No se pudieron guardar los cambios. Comprueba la conexión o si la publicación está en curso.') } finally { setBusy(false) }
   }
-  return <div className="today-editor__overlay"><section className="today-editor" role="dialog" aria-modal="true" aria-labelledby="today-editor-title">
+  return <div className="today-editor__overlay"><Modal className="today-editor" title="today-editor-title" onDismiss={() => { if (!busy && !generating) closeEditor() }}>
     <header><div><p>ESTUDIO DE CONTENIDO</p><h2 id="today-editor-title">{item.title}</h2></div><button type="button" aria-label="Cerrar editor" disabled={busy || generating} onClick={closeEditor}>×</button></header>
     <form onSubmit={(event) => void save(event)}>
-      {item.drive_url && parseDriveUrl(item.drive_url).valid && <a href={item.drive_url} target="_blank" rel="noopener noreferrer">Ver vídeo en Drive ↗</a>}
-      <label>Guion y notas<textarea rows={4} value={script} onChange={(event) => setScript(event.target.value)} placeholder="Prepara aquí el guion o conserva las notas del vídeo." /></label>
+      <ContentThumbnail accountId={account.id} item={item}/>
+      {item.drive_url && parseDriveUrl(item.drive_url).valid && <a href={item.drive_url} target="_blank" rel="noopener noreferrer">Ver archivo en Drive <Icon name="external"/></a>}
+      <label>{item.media_path ? 'Sustituir archivo para Instagram' : 'Adjuntar archivo para Instagram'} ({item.media_kind === 'image' ? 'JPEG' : 'MP4 o MOV'})
+        <input type="file" accept={item.media_kind === 'image' ? 'image/jpeg' : 'video/mp4,video/quicktime'} onChange={event => setFile(event.target.files?.[0] ?? null)}/>
+      </label>
+      <label>Guion y notas<textarea rows={4} value={script} onChange={(event) => setScript(event.target.value)} placeholder="Prepara aquí el guion o conserva las notas de la publicación." /></label>
       <div className="today-editor__ai"><div><strong>Texto y hashtags</strong><p>Escríbelos tú o utiliza una propuesta de IA y revísala.</p></div><button type="button" onClick={() => void generate()} disabled={generating || busy}>{generating ? 'Generando…' : '✦ Sugerir con IA'}</button></div>
-      <label>Descripción<textarea autoFocus rows={6} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+      <label>Descripción<textarea rows={6} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
       <label>Hashtags<textarea rows={2} value={hashtags} onChange={(event) => setHashtags(event.target.value)} placeholder="#comunicación #oratoria" /></label>
       <small>{[description.trim(), hashtags.trim()].filter(Boolean).join('\n\n').length}/2200 caracteres en total</small>
-      <div className="today-editor__schedule"><h3>Fecha y hora previstas</h3><div><label>Fecha<input type="date" required value={date} onChange={(event) => setDate(event.target.value)} /></label><label>Hora<input type="time" required value={time} onChange={(event) => setTime(event.target.value)} /></label><label>Formato para el análisis<select value={format} onChange={(event) => setFormat(event.target.value)}><option value="reel">Reel</option><option value="story">Historia</option><option value="video">Vídeo</option></select></label></div><p>Zona horaria: {zone}. El formato solo se usa para calcular la sugerencia.</p>
+      <div className="today-editor__schedule"><h3>Fecha y hora previstas</h3><div><label>Fecha<input type="date" required value={date} onChange={(event) => setDate(event.target.value)} /></label><label>Hora<input type="time" required value={time} onChange={(event) => setTime(event.target.value)} /></label><label>Formato para el análisis<select value={format} onChange={(event) => setFormat(event.target.value)}><option value="image">Imagen</option><option value="reel">Reel</option><option value="story">Historia</option><option value="video">Vídeo</option></select></label></div><p>Zona horaria: {zone}. El formato solo se usa para calcular la sugerencia.</p>
         {historyLoading ? <p>Cargando datos para sugerir una hora…</p> : historyError ? <p>No se pudo consultar el historial. Puedes elegir una hora manualmente.</p> : suggestion ? <p>Hora sugerida: <strong>{suggestion.time}</strong> · media de interacciones por visualización de {suggestion.count} publicaciones de este formato y día en esa franja ({suggestion.total} analizadas). Es orientativa. <button type="button" onClick={() => setTime(suggestion.time)}>Usar hora</button></p> : <p>Aún no hay suficientes publicaciones de este formato y día para recomendar una hora fiable. Elígela manualmente.</p>}
       </div>
       {message && <p className="today-editor__message" role="status">{message}</p>}
-      <p className="today-editor__notice">Guardar conserva el guion en las notas de este contenido y la fecha en la agenda de RADAR. No autoriza ni publica en Instagram: la publicación directa todavía no está conectada.</p>
+      <p className="today-editor__notice">Al cambiar el contenido o la fecha tendrás que volver a autorizar la publicación.</p>
       <div className="today-editor__actions"><button type="button" onClick={closeEditor} disabled={busy || generating}>Cancelar</button><button type="submit" disabled={busy || generating}>{busy ? 'Guardando…' : 'Guardar y programar en RADAR'}</button></div>
     </form>
-  </section></div>
+  </Modal></div>
 }

@@ -57,9 +57,11 @@ Deno.serve(async (request) => {
   }
 
   const isDemoAccount = userData.user.email?.toLowerCase() === (Deno.env.get('DEMO_ACCOUNT_EMAIL') ?? 'demo@demo.com').toLowerCase()
+  let accountId: string | undefined
   let connectionIntent = 'standard'
   try {
-    const body = await request.json() as { connectionIntent?: string }
+    const body = await request.json() as { connectionIntent?: string; accountId?: string }
+    accountId = body.accountId
     if (body.connectionIntent === 'additional_advanced') connectionIntent = 'additional_advanced'
   } catch {
     // El flujo normal no necesita cuerpo.
@@ -69,9 +71,17 @@ Deno.serve(async (request) => {
     return json({ error: 'Para Retorika_Academy usa el enlace exclusivo de su propietaria. Las cuentas extra deben iniciarse como conexión avanzada.' }, 403, allowedOrigin)
   }
 
+  if (accountId) {
+    const { data: target, error } = await admin.from('instagram_accounts').select('username')
+      .eq('user_id', userData.user.id).eq('id', accountId).eq('auth_provider', 'facebook').maybeSingle()
+    if (error || !target || target.username.toLowerCase() === 'retorika_academy') {
+      return json({ error: 'Cuenta no disponible.' }, 403, allowedOrigin)
+    }
+  }
   const state = `${crypto.randomUUID()}${crypto.randomUUID().replaceAll('-', '')}`
   const { error: stateError } = await admin.from('instagram_oauth_states').insert({
     user_id: userData.user.id,
+    target_account_id: accountId ?? null,
     state_hash: await sha256(state),
     connection_intent: connectionIntent,
     expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
@@ -87,7 +97,7 @@ Deno.serve(async (request) => {
     redirect_uri: redirectUri,
     response_type: 'code',
     state,
-    scope: 'instagram_basic,instagram_manage_insights,pages_show_list,pages_read_engagement,business_management',
+    scope: 'instagram_basic,instagram_manage_insights,pages_show_list,pages_read_engagement,business_management' + (Deno.env.get('RADAR_PUBLISH_ENABLED') === 'true' ? ',instagram_content_publish' : ''),
     auth_type: 'rerequest',
     return_scopes: 'true',
   })

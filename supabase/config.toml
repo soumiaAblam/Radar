@@ -32,3 +32,9 @@ verify_jwt = true
 
 [functions.instagram-daily-proposals]
 verify_jwt = false
+
+[functions.instagram-manage]
+verify_jwt = true
+
+[functions.instagram-publish]
+verify_jwt = false

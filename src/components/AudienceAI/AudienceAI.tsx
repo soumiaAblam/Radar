@@ -1,3 +1,4 @@
+import Icon from '../../components/Icon'
 import { useState } from 'react'
 import type { RadarAccount } from '../../context/AccountContext'
 import { audienceFields, type AudienceProfile } from '../../lib/audienceStrategy'
@@ -30,7 +31,7 @@ export default function AudienceAI({ account, profile, latest, posts }: Props) {
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se ha podido realizar el análisis.') }
     finally { setLoading(false) }
   }
-  return <section className="aud-ai" aria-labelledby="aud-ai-title"><div className="aud-ai__head"><div><h2 id="aud-ai-title">Conecta los puntos con IA <span aria-hidden="true">✦</span></h2></div><button className="aud-button aud-button--pink" type="button" disabled={loading || !hasProfile || !latest || account.source !== 'instagram'} onClick={() => void generate()}>{loading ? 'Analizando audiencia…' : analysis ? 'Actualizar análisis con IA' : '✦  Analizar audiencia con IA'}</button></div>
+  return <section className="aud-ai" aria-labelledby="aud-ai-title"><div className="aud-ai__head"><div><h2 id="aud-ai-title">Conecta los puntos con IA <span aria-hidden="true"><Icon name="sparkle"/></span></h2></div><button className="aud-button aud-button--pink" type="button" disabled={loading || !hasProfile || !latest || account.source !== 'instagram'} onClick={() => void generate()}>{loading ? 'Analizando audiencia…' : analysis ? 'Actualizar análisis con IA' : '✦  Analizar audiencia con IA'}</button></div>
     <p className="aud-ai__note">Gemini recibe tu perfil, el último registro manual y métricas de hasta 40 publicaciones. Sin contraseñas ni tokens.</p>
     {(!hasProfile || !latest || account.source !== 'instagram') && <p className="aud-ai__notice">{account.source !== 'instagram' ? 'Selecciona una cuenta de Instagram conectada.' : !hasProfile ? 'Define primero tu audiencia deseada.' : 'Añade al menos un registro manual de audiencia para comparar.'}</p>}
     {loading && <div className="aud-ai__loading" role="status"><span className="aud-spinner" aria-hidden="true" /> Analizando los datos disponibles; esto puede tardar unos segundos.</div>}

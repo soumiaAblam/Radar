@@ -66,12 +66,12 @@ async function getInsights(version: string, mediaId: string, accessToken: string
     url.searchParams.set('metric', 'reach,saved,shares,views')
     url.searchParams.set('access_token', accessToken)
     const result = await readJson(url) as { data?: Insight[] }
-    return (result.data ?? []).reduce<Record<string, number>>((metrics, metric) => ({
+    return (result.data ?? []).filter(metric => Number.isFinite(metric.values?.[0]?.value)).reduce<Record<string, number>>((metrics, metric) => ({
       ...metrics,
       [metric.name]: asNumber(metric.values?.[0]?.value),
     }), {})
   } catch (error) {
-    if (error instanceof MetaRequestError && error.code === 190) throw error
+    if (!(error instanceof MetaRequestError) || error.code !== 100) throw error
     // Algunos formatos no exponen todas las métricas. El resto de datos se importa igual.
     return {}
   }
@@ -182,6 +182,11 @@ Deno.serve(async (request) => {
         title: instagramTitle(media.caption),
         media_url: media.media_url ?? null,
         thumbnail_url: media.thumbnail_url ?? null,
+        metrics_synced_at: new Date().toISOString(),
+        unavailable_metrics: Object.entries({
+          likes: media.like_count, comments: media.comments_count, views: insights.views,
+          saves: insights.saved, shares: insights.shares, reach: insights.reach,
+        }).filter(([, value]) => !Number.isFinite(value)).map(([key]) => key),
         reach: insights.reach ?? 0,
         views: insights.views ?? 0,
         likes: asNumber(media.like_count),

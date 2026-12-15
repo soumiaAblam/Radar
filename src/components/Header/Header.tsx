@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import Icon from '../Icon'
+import Modal from '../Modal'
+import { useDismiss } from '../../lib/useDismiss'
+import type { RadarAccount } from '../../context/AccountContext'
+import { useEffect, useState, type FormEvent } from 'react'
 import './header.css'
 import { ensureDemoSession, supabase } from '../../lib/supabase'
 import { useAccount } from '../../context/AccountContext'
@@ -26,65 +30,45 @@ async function readableFunctionError(error: unknown, fallback: string) {
   return fallback
 }
 
-function Header({ title, showPeriod = true }: HeaderProps) {
+function Header({ title }: HeaderProps) {
   const [openPanel, setOpenPanel] = useState<OpenPanel>(null)
-  const profileRef = useRef<HTMLDivElement>(null)
-  const { accounts, selectedAccount, selectAccount, refreshAccounts } = useAccount()
-  const [connectionMessage, setConnectionMessage] = useState('')
+  const closePanel = () => setOpenPanel(null)
+  const profileRef = useDismiss<HTMLDivElement>(openPanel === 'profile', closePanel)
+  const bellRef = useDismiss<HTMLDivElement>(openPanel === 'notifications', closePanel)
+  const switchRef = useDismiss<HTMLDivElement>(openPanel === 'accounts', closePanel)
+  const manageRef = useDismiss<HTMLDivElement>(openPanel === 'add-account', closePanel)
+  const [confirmation, setConfirmation] = useState<{ account: RadarAccount; action: 'unlink' | 'delete' } | null>(null)
+  const [managing, setManaging] = useState(false)
+  const [chooseLevel, setChooseLevel] = useState(false)
+  const { accounts, selectedAccount, selectAccount, refreshAccounts, accountError, synchronize, syncState } = useAccount()
+  const [connectionMessage, setConnectionMessage] = useState(() => {
+    const status = new URLSearchParams(location.search).get('instagram')
+    if (status === 'connected') return 'Cuenta vinculada correctamente.'
+    if (status === 'error') return 'No se completó la autorización. Puedes volver a intentarlo.'
+    return ''
+  })
   const [connectingLevel, setConnectingLevel] = useState<'basic' | 'advanced' | null>(null)
-  const [isProtectedDemo, setIsProtectedDemo] = useState(false)
+  const isProtectedDemo = accounts.some(account => account.isPrimary)
   const [isAuthorizingPrimary, setIsAuthorizingPrimary] = useState(false)
-  const [isSynchronizing, setIsSynchronizing] = useState(false)
   const [profile, setProfile] = useState<ProfileDetails>({ name: 'Usuario demo', email: 'demo@demo.com' })
   const [profileDraft, setProfileDraft] = useState<ProfileDetails>(profile)
   const [newPassword, setNewPassword] = useState('')
   const [profileMessage, setProfileMessage] = useState('')
 
   useEffect(() => {
-    if (openPanel !== 'profile') return
-
-    const closeOnOutsideClick = (event: PointerEvent) => {
-      if (profileRef.current && !profileRef.current.contains(event.target as Node)) setOpenPanel(null)
-    }
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenPanel(null)
-    }
-
-    document.addEventListener('pointerdown', closeOnOutsideClick)
-    document.addEventListener('keydown', closeOnEscape)
-    return () => {
-      document.removeEventListener('pointerdown', closeOnOutsideClick)
-      document.removeEventListener('keydown', closeOnEscape)
-    }
-  }, [openPanel])
-
-  useEffect(() => {
-    void supabase.auth.getUser().then(({ data }) => {
-      setIsProtectedDemo(data.user?.email?.toLowerCase() === 'demo@demo.com')
-    })
     const parameters = new URLSearchParams(window.location.search)
-    const instagramStatus = parameters.get('instagram')
-
-    if (instagramStatus === 'connected') {
-      setConnectionMessage('Cuenta de Instagram vinculada correctamente. Ya puedes sincronizar sus publicaciones.')
-      void refreshAccounts()
-      window.history.replaceState({}, '', window.location.pathname)
-    }
-
-    if (instagramStatus === 'error') {
-      const reason = parameters.get('reason')
-      setConnectionMessage(reason === 'meta_denied'
-        ? 'La autorización fue cancelada. La reserva de Retorika_Academy se conserva para volver a intentarlo.'
-        : 'No se ha podido completar la vinculación. La reserva de Retorika_Academy se conserva para volver a intentarlo.')
-      window.history.replaceState({}, '', window.location.pathname)
+    if (parameters.has('instagram')) {
+      parameters.delete('instagram')
+      parameters.delete('reason')
+      const search = parameters.toString()
+      window.history.replaceState(window.history.state, '', window.location.pathname + (search ? '?' + search : ''))
     }
   }, [])
 
   const togglePanel = (panel: Exclude<OpenPanel, null>) => {
+    setChooseLevel(false)
     setOpenPanel((currentPanel) => currentPanel === panel ? null : panel)
   }
-
-  const closePanel = () => setOpenPanel(null)
 
   const openProfileEditor = () => {
     setProfileDraft(profile)
@@ -108,7 +92,7 @@ function Header({ title, showPeriod = true }: HeaderProps) {
     window.location.assign('/')
   }
 
-  const requestAccountLink = async (level: 'basic' | 'advanced') => {
+  const requestAccountLink = async (level: 'basic' | 'advanced', accountId?: string) => {
     setConnectionMessage('')
     setConnectingLevel(level)
 
@@ -116,7 +100,7 @@ function Header({ title, showPeriod = true }: HeaderProps) {
       await ensureDemoSession()
       const functionName = level === 'basic' ? 'instagram-direct-oauth-start' : 'instagram-oauth-start'
       const { data, error } = await supabase.functions.invoke(functionName, {
-        body: level === 'advanced' && isProtectedDemo ? { connectionIntent: 'additional_advanced' } : undefined,
+        body: { accountId, connectionIntent: isProtectedDemo ? 'additional_advanced' : 'standard' },
       })
 
       if (error || !data?.authorizationUrl) {
@@ -148,141 +132,70 @@ function Header({ title, showPeriod = true }: HeaderProps) {
     }
   }
 
-  const synchronizeSelectedAccount = async () => {
-    if (!selectedAccount || selectedAccount.source !== 'instagram') return
-
+  const changeLink = async (account: RadarAccount, action: 'unlink' | 'delete') => {
+    if (account.isPrimary || account.source !== 'instagram' || managing) return
+    setManaging(true)
     setConnectionMessage('')
-    setIsSynchronizing(true)
-
     try {
-      await ensureDemoSession()
-      const { data, error } = await supabase.functions.invoke('instagram-sync', {
-        body: { accountId: selectedAccount.id },
-      })
-
-      if (error) throw error
-      setConnectionMessage(`Sincronización completada: ${data.imported ?? 0} publicaciones importadas.`)
-      window.dispatchEvent(new CustomEvent('radar:sync-complete', { detail: { accountId: selectedAccount.id } }))
-    } catch (error) {
-      setConnectionMessage(await readableFunctionError(error, 'No se han podido sincronizar las publicaciones. Comprueba la conexión de Meta e inténtalo de nuevo.'))
+      const { data, error } = await supabase.functions.invoke('instagram-manage', { body: { target: account.id, operation: action } })
+      if (error || data?.id !== account.id) throw error
       await refreshAccounts()
-    } finally {
-      setIsSynchronizing(false)
-    }
+      closePanel()
+    } catch { setConnectionMessage('No se pudo modificar la cuenta. Comprueba los permisos y vuelve a intentarlo.') }
+    finally { setManaging(false); setConfirmation(null) }
   }
-
-  return (
-    <>
+  const locked = managing || !!connectingLevel || isAuthorizingPrimary
+  const syncing = syncState === 'busy'
+  const syncText = syncing ? 'Sincronizando…' : syncState === 'failed' ? 'Falló la sincronización · Reintentar' : 'Sincronizar métricas y publicaciones'
+  const closeProfile = () => {
+    if ((!newPassword && profile.name === profileDraft.name && profile.email === profileDraft.email) ||
+        window.confirm('¿Descartar los cambios de perfil sin guardar?')) closePanel()
+  }
+  return <>
     <header className="app-header">
       <p className="app-header__context">{title}</p>
-
+      <div className="active-account">
+        <span>Cuenta activa</span>
+        <strong aria-live="polite"><Icon name="instagram" size={20} />@{selectedAccount.handle}</strong>
+        {selectedAccount.connectionStatus === 'connected' ?
+          <button type="button" title="Sincronizar métricas y publicaciones" className={`sync-link sync-link--${syncState ?? 'idle'}`} onClick={synchronize} disabled={syncing}>
+            <Icon size={15} name={syncState === 'done' ? 'check' : syncState === 'failed' ? 'alert' : 'sync'}/>
+            <span aria-live="polite">{syncState === 'done' ? 'Sincronizado · Volver a sincronizar' : syncText}</span>
+          </button> : selectedAccount.source === 'instagram' && <span>Requiere autorización</span>}
+      </div>
       <div className="header-account-actions">
-        <div className="header-popover">
-          <button type="button" className="account-selector" aria-expanded={openPanel === 'accounts'} onClick={() => togglePanel('accounts')}>
-            <span className="account-selector__platform" aria-hidden="true">◎</span>
-            @{selectedAccount.handle}
-            <svg className={openPanel === 'accounts' ? 'header-chevron header-chevron--open' : 'header-chevron'} viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+        <div className="header-popover" ref={switchRef}>
+          <button type="button" className="account-control" aria-expanded={openPanel === 'accounts'} onClick={() => togglePanel('accounts')}>
+            <Icon name="switch"/>Cambiar cuenta<Icon name="down" size={15}/>
           </button>
-          {openPanel === 'accounts' && (
-            <section className="header-panel account-panel" aria-label="Cuentas vinculadas">
-              <div className="header-panel__title"><h2>Cuentas vinculadas</h2><button type="button" aria-label="Cerrar cuentas vinculadas" onClick={closePanel}>×</button></div>
-              <div className="account-list">
-                {accounts.map((account) => (
-                  <button
-                    type="button"
-                    className={account.id === selectedAccount.id ? 'account-list__item account-list__item--selected' : 'account-list__item'}
-                    key={account.id}
-                    onClick={() => {
-                      selectAccount(account.id)
-                      closePanel()
-                    }}
-                  >
-                    <span className="account-list__platform" aria-hidden="true">◎</span>
-                    <span className="account-list__handle">@{account.handle}
-                      {account.isPrimary && <small>Cuenta principal</small>}
-                      {account.connectionStatus === 'pending' && <small>Pendiente de autorización</small>}
-                      {account.connectionStatus === 'expired' && <small>Reautorización necesaria</small>}
-                      {account.connectionStatus === 'error' && <small>Autorización pendiente</small>}
-                      {!account.connectionStatus && account.source === 'demo' && <small>Cuenta demo</small>}
-                      {account.connectionStatus === 'connected' && account.level === 'basic' && <small>Cuenta básica</small>}
-                      {account.connectionStatus === 'connected' && account.level === 'advanced' && <small>Análisis avanzado</small>}
-                    </span>
-                    <b aria-hidden="true">{account.id === selectedAccount.id ? '✓' : ''}</b>
-                  </button>
-                ))}
-              </div>
-              {selectedAccount?.source === 'instagram' && selectedAccount.connectionStatus === 'connected' && (
-                <button type="button" className="account-sync-button" onClick={() => void synchronizeSelectedAccount()} disabled={isSynchronizing}>
-                  {isSynchronizing ? 'Sincronizando…' : selectedAccount.level === 'basic' ? 'Sincronizar publicaciones básicas' : 'Sincronizar métricas y publicaciones'}
-                </button>
-              )}
-              {selectedAccount?.isPrimary && selectedAccount.connectionStatus === 'expired' && (
-                <button type="button" className="account-sync-button" onClick={() => setOpenPanel('add-account')}>
-                  Volver a autorizar cuenta principal
-                </button>
-              )}
-              {connectionMessage && <p className="add-account-panel__message" role="status">{connectionMessage}</p>}
-            </section>
-          )}
+          {openPanel === 'accounts' && <section className="header-panel switch-panel" aria-label="Cuentas vinculadas">
+            {accounts.map(account => <button key={account.id} type="button" aria-pressed={account.id === selectedAccount.id}
+              onClick={() => { selectAccount(account.id); closePanel() }}>
+              <Icon name="instagram"/>@{account.handle}{account.id === selectedAccount.id && <Icon name="check"/>}
+            </button>)}
+          </section>}
         </div>
-
-        <div className="header-popover">
-          <button type="button" className="account-add-button" aria-expanded={openPanel === 'add-account'} onClick={() => togglePanel('add-account')}>
-            <span aria-hidden="true">+</span> {isProtectedDemo ? 'Gestionar cuentas' : 'Añadir nueva cuenta'}
+        <div className="header-popover" ref={manageRef}>
+          <button className="account-control" type="button" aria-expanded={openPanel === 'add-account'} onClick={() => togglePanel('add-account')}>
+            <Icon name="settings"/>Gestionar cuentas
           </button>
-          {openPanel === 'add-account' && (
-            <section className="header-panel add-account-panel" aria-label="Añadir cuenta de Instagram">
-              <div className="header-panel__title"><h2>Añadir cuenta</h2><button type="button" aria-label="Cerrar añadir cuenta" onClick={closePanel}>×</button></div>
-              {isProtectedDemo ? (<div className="demo-link-panel">
-                <article className="connection-level connection-level--primary">
-                  <div className="connection-level__heading"><strong>@Retorika_Academy</strong><span>CUENTA PRINCIPAL</span></div>
-                  <p>Es la cuenta principal de RADAR. Permanece protegida y no puede sustituirse ni eliminarse desde la aplicación.</p>
-                  <small>La persona autorizada inicia sesión en Meta y confirma los permisos de la cuenta.</small>
-                  <button type="button" className="instagram-connect-button instagram-connect-button--secondary" onClick={() => void authorizePrimaryAccount()} disabled={isAuthorizingPrimary}>
-                    {isAuthorizingPrimary ? 'Abriendo Meta…' : 'Autorizar Retorika_Academy'}
-                  </button>
-                </article>
-                <article className="connection-level connection-level--advanced">
-                  <div className="connection-level__heading"><strong>Añadir cuenta avanzada</strong><span>ANÁLISIS IA</span></div>
-                  <p>Conecta otra cuenta profesional de Instagram mediante Meta/Facebook para ver métricas, alcance y análisis estratégico con IA.</p>
-                  <small>La cuenta principal seguirá siendo @Retorika_Academy. Selecciona una cuenta distinta al completar la autorización.</small>
-                  <button type="button" className="instagram-connect-button" onClick={() => void requestAccountLink('advanced')} disabled={connectingLevel !== null}>
-                    {connectingLevel === 'advanced' ? 'Abriendo Meta…' : 'Conectar cuenta avanzada'}
-                  </button>
-                </article>
-                <p className="add-account-panel__note">Las cuentas adicionales solo usan la conexión avanzada de Meta. RADAR nunca recibe ni guarda contraseñas de Instagram.</p>
-              </div>) : (<>
-              <p className="add-account-panel__description">Elige el nivel que mejor encaja con tu cuenta profesional de Instagram.</p>
-              <div className="connection-levels">
-                <article className="connection-level connection-level--basic">
-                  <div className="connection-level__heading"><strong>Cuenta básica</strong><span>SOLO INSTAGRAM</span></div>
-                  <p>Conecta sin Facebook para ver tu perfil, publicaciones, Me gusta y comentarios.</p>
-                  <small>No incluye alcance, impresiones ni análisis con IA.</small>
-                  <button type="button" className="instagram-connect-button instagram-connect-button--secondary" onClick={() => void requestAccountLink('basic')} disabled={connectingLevel !== null}>
-                    {connectingLevel === 'basic' ? 'Abriendo Instagram…' : 'Conectar cuenta básica'}
-                  </button>
-                </article>
-                <article className="connection-level connection-level--advanced">
-                  <div className="connection-level__heading"><strong>Cuenta avanzada</strong><span>ANÁLISIS IA</span></div>
-                  <p>Conecta mediante Meta/Facebook una cuenta profesional vinculada a una Página.</p>
-                  <small>Incluye métricas, alcance, publicaciones y análisis estratégico con IA.</small>
-                  <button type="button" className="instagram-connect-button" onClick={() => void requestAccountLink('advanced')} disabled={connectingLevel !== null}>
-                    {connectingLevel === 'advanced' ? 'Abriendo Meta…' : 'Activar análisis avanzado'}
-                  </button>
-                </article>
+          {openPanel === 'add-account' && <section className="header-panel manage-panel" aria-label="Gestionar cuentas">
+            {accounts.filter(a => a.source === 'instagram').map(a => <article key={a.id}>
+              <strong><Icon name="instagram" size={21}/>@{a.handle}{a.isPrimary && <small>Cuenta principal</small>}</strong>
+              <div>
+                <button disabled={locked} onClick={() => a.isPrimary ? authorizePrimaryAccount() : requestAccountLink(a.level === 'basic' ? 'basic' : 'advanced', a.id)}><Icon name="shield"/>Autorizar</button>
+                <button disabled={locked || a.isPrimary || a.connectionStatus === 'pending'} onClick={() => setConfirmation({ account: a, action: 'unlink' })}><Icon name="unlink"/>Desvincular</button>
+                <button disabled={locked || a.isPrimary} onClick={() => setConfirmation({ account: a, action: 'delete' })}><Icon name="trash"/> Eliminar</button>
               </div>
-              {connectionMessage && <p className="add-account-panel__message" role="status">{connectionMessage}</p>}
-              <p className="add-account-panel__note">Ambos niveles admiten solo cuentas profesionales de Instagram: Business o Creator. RADAR nunca recibe tu contraseña.</p>
-              </>)}
-              {isProtectedDemo && connectionMessage && <p className="add-account-panel__message" role="status">{connectionMessage}</p>}
-            </section>
-          )}
+            </article>)}
+            <button type="button" className="link-add" disabled={locked} onClick={() => isProtectedDemo ? requestAccountLink('advanced') : setChooseLevel(!chooseLevel)}><Icon name="plus"/>Añadir cuenta</button>
+            {chooseLevel && <div><button disabled={locked} onClick={() => requestAccountLink('basic')}>Instagram básico</button>
+              <button disabled={locked} onClick={() => requestAccountLink('advanced')}>Meta avanzado</button></div>}
+          </section>}
         </div>
       </div>
-
       <div className="app-header__actions">
-        {showPeriod && <button type="button" className="period-button">▣ Últimos 30 días <svg className="header-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>}
-        <div className="header-popover">
+        <div className="header-popover" ref={bellRef}>
           <button type="button" className="icon-button" aria-label="Notificaciones" aria-expanded={openPanel === 'notifications'} onClick={() => togglePanel('notifications')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
           </button>
@@ -290,7 +203,7 @@ function Header({ title, showPeriod = true }: HeaderProps) {
             <section className="header-panel notification-panel" aria-label="Notificaciones">
               <div className="header-panel__title">
                 <h2>Notificaciones</h2>
-                <button type="button" aria-label="Cerrar notificaciones" onClick={closePanel}>×</button>
+                <button type="button" aria-label="Cerrar notificaciones" onClick={closePanel}><Icon name="close"/></button>
               </div>
               <p>No tienes nuevas notificaciones.</p>
             </section>
@@ -302,7 +215,7 @@ function Header({ title, showPeriod = true }: HeaderProps) {
           </button>
           {openPanel === 'profile' && (
             <section className="header-panel profile-panel" aria-label="Perfil de usuario">
-              <button type="button" className="header-panel__close" aria-label="Cerrar perfil" onClick={closePanel}>×</button>
+              <button type="button" className="header-panel__close" aria-label="Cerrar perfil" onClick={closePanel}><Icon name="close"/></button>
               <div className="profile-panel__photo" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.25" /><path d="M5.5 20c.85-3.25 3.05-5 6.5-5s5.65 1.75 6.5 5" /></svg></div>
               <strong>{profile.name}</strong>
               <span>{profile.email}</span>
@@ -315,10 +228,32 @@ function Header({ title, showPeriod = true }: HeaderProps) {
         </div>
       </div>
     </header>
+    {(connectionMessage || accountError) && <div className="account-notice" role="status">{accountError || connectionMessage}
+      {accountError ? <button onClick={refreshAccounts}>Reintentar</button> : <button aria-label="Cerrar aviso" onClick={() => setConnectionMessage('')}><Icon name="close"/></button>}
+    </div>}
+    {confirmation && (
+      <div className="profile-edit-modal">
+        <Modal title="confirm-account-title" className="profile-edit-modal__card account-confirm"
+          onDismiss={() => { if (!managing) setConfirmation(null) }}>
+          <h2 id="confirm-account-title">
+            ¿{confirmation.action === 'delete' ? 'Eliminar' : 'Desvincular'} @{confirmation.account.handle}?
+          </h2>
+          <span>{confirmation.action === 'delete'
+            ? 'Se borrarán definitivamente la cuenta y sus datos en Radar. Tu perfil de Instagram se conservará.'
+            : 'Radar dejará de tener acceso a esta cuenta. Conservarás su historial y podrás volver a autorizarla.'}</span>
+          <div className="profile-edit-modal__actions">
+            <button type="button" disabled={managing} onClick={() => setConfirmation(null)}>Cancelar</button>
+            <button type="button" disabled={managing} onClick={() => changeLink(confirmation.account, confirmation.action)}>
+              {managing ? 'Procesando…' : confirmation.action === 'delete' ? 'Eliminar cuenta' : 'Desvincular cuenta'}
+            </button>
+          </div>
+        </Modal>
+      </div>
+    )}
     {openPanel === 'edit-profile' && (
-      <section className="profile-edit-modal" role="dialog" aria-modal="true" aria-labelledby="profile-edit-title">
-        <div className="profile-edit-modal__card">
-          <button type="button" className="profile-edit-modal__close" aria-label="Cerrar edición de perfil" onClick={closePanel}>×</button>
+      <div className="profile-edit-modal">
+        <Modal title="profile-edit-title" className="profile-edit-modal__card" onDismiss={closeProfile}>
+          <button type="button" className="profile-edit-modal__close" aria-label="Cerrar edición de perfil" onClick={closeProfile}><Icon name="close"/></button>
           <p>PERFIL</p>
           <h2 id="profile-edit-title">Editar perfil</h2>
           <span>Actualiza los datos visibles de tu cuenta.</span>
@@ -326,14 +261,13 @@ function Header({ title, showPeriod = true }: HeaderProps) {
             <label>Nombre<input type="text" value={profileDraft.name} onChange={(event) => setProfileDraft((current) => ({ ...current, name: event.target.value }))} autoComplete="name" required /></label>
             <label>Email<input type="email" value={profileDraft.email} onChange={(event) => setProfileDraft((current) => ({ ...current, email: event.target.value }))} autoComplete="email" required /></label>
             <label>Nueva contraseña<input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="Dejar en blanco para no cambiarla" autoComplete="new-password" minLength={6} /></label>
-            <div className="profile-edit-modal__actions"><button type="button" onClick={closePanel}>Cancelar</button><button type="submit">Guardar cambios</button></div>
+            <div className="profile-edit-modal__actions"><button type="button" onClick={closeProfile}>Cancelar</button><button type="submit">Guardar cambios</button></div>
           </form>
           {profileMessage && <strong className="profile-edit-modal__message" role="status">{profileMessage}</strong>}
-        </div>
-      </section>
+        </Modal>
+      </div>
     )}
     </>
-  )
 }
 
 export default Header

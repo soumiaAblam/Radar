@@ -11,11 +11,53 @@ export type DashboardPost = {
   saves: number | null
   shares: number | null
   thumbnail: string | null
+  syncedAt?: string | null
   source: 'instagram' | 'manual'
 }
 
-export const interactionCount = (post: DashboardPost) =>
-  (post.likes ?? 0) + (post.comments ?? 0) + (post.saves ?? 0) + (post.shares ?? 0)
+export const interactionKeys = ['likes', 'comments', 'saves', 'shares'] as const
+export function interactionCount(post: DashboardPost) {
+  const values = interactionKeys.map(key => post[key]).filter((n): n is number => n !== null && Number.isFinite(n))
+  return values.length ? values.reduce((a,b) => a+b, 0) : null
+}
+
+export function datesThrough(reference: string, days: number) {
+  const start = new Date(reference + 'T12:00:00')
+  start.setDate(start.getDate() - days + 1)
+  return localDateKey(start)
+}
+
+export function followerBalance(records: DailyMetrics[], today: string, days?: number) {
+  const from = days ? datesThrough(today, days) : ''
+  const readings = records.filter(r => r.date >= from && r.date <= today && Number.isFinite(r.followers))
+    .sort((a,b) => a.date.localeCompare(b.date))
+  if (readings.length < 2 || readings[0].date === readings.at(-1)!.date) return null
+  return { net: readings.at(-1)!.followers - readings[0].followers, from: readings[0].date, to: readings.at(-1)!.date }
+}
+
+export function chartData(posts: DashboardPost[], now: Date, period: string, reference: string) {
+  const dated = posts.flatMap(post => {
+    if (!post.publishedAt) return []
+    const time = new Date(post.publishedAt)
+    if (!(time <= now)) return []
+    return [{ post, time: time.getTime(), date: localDateKey(time), total: interactionCount(post) }]
+  }).sort((a,b) => a.time-b.time || a.post.id.localeCompare(b.post.id))
+  const months = [...new Set(dated.map(point => point.date.slice(0,7)))].reverse()
+  const days = Number(period)
+  const start = days ? datesThrough(reference, days) : ''
+  const range = dated.filter(({ date }) => period === 'all' || (days
+    ? date >= start && date <= reference : date.slice(0,7) === period))
+  const points = range.flatMap(p => p.total === null ? [] : [{ ...p, total: p.total }])
+  const average = points.length ? points.reduce((sum,p) => sum + p.total,0) / points.length : null
+  const partial = points.some(p => interactionKeys.some(key => p.post[key] === null))
+  return { months, points, average, partial, missing: range.length - points.length, start }
+}
+
+export function compareToAverage(value: number, average: number | null) {
+  if (average === null) return null
+  const difference = value - average
+  return { difference, percent: average > 0 ? difference / average * 100 : null }
+}
 
 export function localDateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -47,7 +89,7 @@ export function monthlyPublicationCounts(posts: DashboardPost[], now = new Date(
     return {
       key,
       label: new Intl.DateTimeFormat('es-ES', { month: 'short' }).format(date).replace('.', ''),
-      count: posts.filter((post) => post.publishedAt?.slice(0, 7) === key).length,
+      count: posts.filter(({publishedAt}) => publishedAt && new Date(publishedAt) <= now && localDateKey(new Date(publishedAt)).slice(0, 7) === key).length,
     }
   })
 }

@@ -39,7 +39,7 @@ Deno.serve(async (request) => {
     redirect_uri: redirectUri,
     response_type: 'code',
     state: invite,
-    scope: 'instagram_basic,instagram_manage_insights,pages_show_list,pages_read_engagement,business_management',
+    scope: 'instagram_basic,instagram_manage_insights,pages_show_list,pages_read_engagement,business_management' + (Deno.env.get('RADAR_PUBLISH_ENABLED') === 'true' ? ',instagram_content_publish' : ''),
     auth_type: 'rerequest',
     return_scopes: 'true',
   })

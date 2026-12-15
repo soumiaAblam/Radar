@@ -17,7 +17,7 @@ test('determina el día según la zona horaria de la cuenta', () => {
   assert.equal(exports.dayInTimeZone(instant, 'America/Mexico_City'), '2026-11-25')
 })
 
-test('muestra solo vídeos planificados de hoy o de fechas futuras ordenados por fecha y hora', () => {
+test('muestra imágenes y vídeos programados de hoy o de fechas futuras ordenados por fecha y hora', () => {
   const items = [
     { id: 'future', title: 'Mañana', status: 'scheduled', scheduled_date: '2026-11-26', scheduled_time: '09:00', media_kind: 'video' },
     { id: 'later', title: 'Hoy tarde', status: 'scheduled', scheduled_date: '2026-11-25', scheduled_time: '17:00', media_kind: 'video' },
@@ -26,6 +26,6 @@ test('muestra solo vídeos planificados de hoy o de fechas futuras ordenados por
     { id: 'published', title: 'Publicado', status: 'published', scheduled_date: '2026-11-25', scheduled_time: '09:00', media_kind: 'video' },
     { id: 'image', title: 'Imagen', status: 'scheduled', scheduled_date: '2026-11-25', scheduled_time: '09:00', media_kind: 'image' },
   ]
-  assert.deepEqual(exports.scheduledVideos(items, '2026-11-25', 'today').map((item) => item.id), ['early', 'later'])
-  assert.deepEqual(exports.scheduledVideos(items, '2026-11-25', 'upcoming').map((item) => item.id), ['early', 'later', 'future'])
+  assert.deepEqual(exports.scheduledPosts(items, '2026-11-25', 'today').map((item) => item.id), ['early', 'image', 'later'])
+  assert.deepEqual(exports.scheduledPosts(items, '2026-11-25', 'upcoming').map((item) => item.id), ['early', 'image', 'later', 'future'])
 })

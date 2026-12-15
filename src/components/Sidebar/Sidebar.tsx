@@ -1,6 +1,8 @@
+import Icon from '../Icon'
+import { useDismiss } from '../../lib/useDismiss'
 import './sidebar.css'
 import { NavLink } from 'react-router-dom'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
 const navigationItems = [
   { icon: 'summary', label: 'Resumen', href: '/Dashboard' },
@@ -15,32 +17,14 @@ type NavigationIconName = typeof navigationItems[number]['icon']
 function NavigationIcon({ name }: { name: NavigationIconName }) {
   if (name === 'summary') return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
   if (name === 'audience') return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.2" /><path d="M3.5 20c.7-3.4 2.65-5.2 5.5-5.2s4.8 1.8 5.5 5.2M15.3 15.2c2.55.1 4.2 1.7 4.7 4.8" /></svg>
-  if (name === 'publication') return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h3" /></svg>
-  if (name === 'content') return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></svg>
+  if (name === 'publication') return <Icon name="post"/>
+  if (name === 'content') return <Icon name="folder"/>
   return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
 }
 
 function Sidebar() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
-  const settingsRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!isSettingsOpen) return
-
-    const closeOnOutsideClick = (event: PointerEvent) => {
-      if (settingsRef.current && !settingsRef.current.contains(event.target as Node)) setIsSettingsOpen(false)
-    }
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsSettingsOpen(false)
-    }
-
-    document.addEventListener('pointerdown', closeOnOutsideClick)
-    document.addEventListener('keydown', closeOnEscape)
-    return () => {
-      document.removeEventListener('pointerdown', closeOnOutsideClick)
-      document.removeEventListener('keydown', closeOnEscape)
-    }
-  }, [isSettingsOpen])
+  const settingsRef = useDismiss<HTMLDivElement>(isSettingsOpen, () => setIsSettingsOpen(false))
 
   return (
     <aside className="sidebar" aria-label="Navegación principal">
@@ -53,8 +37,10 @@ function Sidebar() {
         <ul className="sidebar-menu">
           {navigationItems.map((item) => (
             <li key={item.label}>
-              <NavLink className={({ isActive }) => isActive ? 'sidebar-link sidebar-link--active' : 'sidebar-link'} to={item.href}>
-                <NavigationIcon name={item.icon} />{item.label}
+              <NavLink className={({ isActive }) => isActive ? 'sidebar-link sidebar-link--active' : 'sidebar-link'} to={item.href} aria-label={item.label}>
+                <NavigationIcon name={item.icon} />
+                <span className="nav-full">{item.label}</span>
+                <span className="nav-short" aria-hidden="true">{item.icon === 'content' ? 'Contenidos' : item.label}</span>
               </NavLink>
             </li>
           ))}
@@ -64,7 +50,7 @@ function Sidebar() {
       <div className="sidebar-settings-wrap" ref={settingsRef}>
         {isSettingsOpen && (
           <section className="settings-menu" aria-label="Menú de ajustes">
-            <button type="button" className="settings-menu__close" aria-label="Cerrar ajustes" onClick={() => setIsSettingsOpen(false)}>×</button>
+            <button type="button" className="settings-menu__close" aria-label="Cerrar ajustes" onClick={() => setIsSettingsOpen(false)}><Icon name="close"/></button>
             <div className="settings-menu__group settings-menu__group--first">
               <button type="button">Ajustes lingüísticos</button>
               <button type="button">Ajustes de apariencia</button>
@@ -80,7 +66,7 @@ function Sidebar() {
           </section>
         )}
         <button type="button" className="sidebar-settings" aria-expanded={isSettingsOpen} onClick={() => setIsSettingsOpen((isOpen) => !isOpen)}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>
+          <Icon name="settings" />
           Ajustes
         </button>
       </div>

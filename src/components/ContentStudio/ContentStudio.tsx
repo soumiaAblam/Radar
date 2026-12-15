@@ -1,3 +1,5 @@
+import Icon, { type IconName } from '../Icon'
+import { uploadVisual } from '../../lib/editorialMedia'
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import { loadContentPosts, saveContentPosts } from '../../lib/contentStudioStorage'
 import { ensureDemoSession, supabase } from '../../lib/supabase'
@@ -10,10 +12,10 @@ import './content-studio.css'
 type ContentStudioProps = { account:RadarAccount }
 type PlannedItem = ContentItem & { updated_at:string }
 
-const objectives: Array<{ value: ContentObjective, label: string, icon: string }> = [
-  { value: 'sell', label: 'Vender', icon: '↗' }, { value: 'inform', label: 'Informar', icon: 'i' },
-  { value: 'students', label: 'Captar alumnos', icon: '◎' }, { value: 'engagement', label: 'Generar interacción', icon: '✦' },
-  { value: 'event', label: 'Promocionar un evento', icon: '◷' }, { value: 'other', label: 'Otro objetivo', icon: '+' },
+const objectives: Array<{ value: ContentObjective, label: string, icon: IconName }> = [
+  { value: 'sell', label: 'Vender', icon: 'trend' }, { value: 'inform', label: 'Informar', icon: 'comment' },
+  { value: 'students', label: 'Captar alumnos', icon: 'users' }, { value: 'engagement', label: 'Generar interacción', icon: 'heart' },
+  { value: 'event', label: 'Promocionar un evento', icon: 'calendar' }, { value: 'other', label: 'Otro objetivo', icon: 'plus' },
 ]
 
 const statusCopy: Record<ContentStatus, { label: string, tone: string }> = {
@@ -43,13 +45,13 @@ function ContentStudio({ account }: ContentStudioProps) {
   const [activeId, setActiveId] = useState<string | null>(null)
   const [filter, setFilter] = useState<'all' | ContentStatus>('all')
   const [message, setMessage] = useState('')
+  const [scheduling, setScheduling] = useState(false)
   const [isGeneratingText, setIsGeneratingText] = useState(false)
   const [isGeneratingVisual, setIsGeneratingVisual] = useState(false)
   const [planned, setPlanned] = useState<PlannedItem[]>([]), [plannedLoading, setPlannedLoading] = useState(false)
   const [plannedError, setPlannedError] = useState(''), [plannedEditor, setPlannedEditor] = useState<PlannedItem | null>(null)
   const [zone, setZone] = useState(defaultSettings.timezone), [reloadPlanned, setReloadPlanned] = useState(0)
 
-  useEffect(() => { setPosts(loadContentPosts(accountId)); setActiveId(null) }, [accountId])
   useEffect(() => {
     let active = true, version = 0
     const load = async () => {
@@ -62,7 +64,7 @@ function ContentStudio({ account }: ContentStudioProps) {
         if (settings.error) throw settings.error
         const all:PlannedItem[] = []
         for (let offset = 0; ; offset += 1000) {
-          const page = await supabase.from('editorial_content').select('id,title,description,notes,drive_url,media_kind,status,scheduled_date,scheduled_time,updated_at').eq('account_id', accountId).eq('status', 'scheduled').order('scheduled_date').order('scheduled_time').order('id').range(offset, offset + 999)
+          const page = await supabase.from('editorial_content').select('*').eq('account_id', accountId).eq('status', 'scheduled').order('scheduled_date').order('scheduled_time').order('id').range(offset, offset + 999)
           if (page.error) throw page.error
           const entries = (page.data ?? []) as PlannedItem[]; all.push(...entries)
           if (entries.length < 1000) break
@@ -100,7 +102,7 @@ function ContentStudio({ account }: ContentStudioProps) {
     if (!file || !active) return
     const type = file.type.startsWith('video/') ? 'video' : 'image'
     updateActive({ mediaType: type, visualName: file.name, previewUrl: URL.createObjectURL(file) })
-    setMessage('Archivo preparado en esta sesión. El texto y la programación se guardan automáticamente como borrador.')
+    setMessage('Archivo preparado en esta sesión. Vuelve a elegirlo si recargas antes de programar.')
   }
 
   const generateText = async () => {
@@ -133,6 +135,34 @@ function ContentStudio({ account }: ContentStudioProps) {
     } finally { setIsGeneratingVisual(false) }
   }
 
+  const schedule = async () => {
+    if (!active || scheduling) return
+    if (!active.scheduledFor || !active.idea.trim()) return setMessage('Escribe una idea y elige una fecha con hora.')
+    if (account.source !== 'instagram') {
+      setStatus('scheduled', 'Fecha guardada solo en este navegador. Conecta una cuenta para programar en Instagram.')
+      return
+    }
+    const caption = [active.description, active.cta, active.hashtags].map(part => part.trim()).filter(Boolean).join('\n\n')
+    if (caption.length > 2200 || tagsCount(active.hashtags) > 30) return setMessage('El texto completo admite 2200 caracteres y 30 hashtags.')
+    setScheduling(true)
+    try {
+      await ensureDemoSession()
+      const [scheduled_date, scheduled_time] = active.scheduledFor.split('T')
+      const media_path = active.previewUrl ? await uploadVisual(accountId, active.previewUrl, active.mediaType) : null
+      const { error } = await supabase.from('editorial_content').insert({
+        id: active.id, account_id: accountId, title: active.idea.trim().slice(0,200), description: caption,
+        media_kind: active.mediaType, media_path, scheduled_date, scheduled_time, status: 'scheduled',
+      })
+      if (error) throw error
+      setPosts(current => current.filter(post => post.id !== active.id))
+      setActiveId(null)
+      setMessage('Publicación guardada en la agenda. Puedes revisarla y autorizarla en Resumen.')
+      window.dispatchEvent(new Event('radar:editorial-updated'))
+    } catch (error) {
+      setMessage(error instanceof Error && error.name === 'VisualError' ? error.message :
+        'No se pudo programar. Revisa la conexión y comprueba si ya figura en la agenda. Conservamos el borrador.')
+    } finally { setScheduling(false) }
+  }
   const publishNow = () => {
     if (!active) return
     if (!window.confirm('¿Confirmas marcar esta publicación como publicada? RADAR no enviará nada a Instagram hasta activar la función de publicación de Meta.')) return
@@ -142,22 +172,22 @@ function ContentStudio({ account }: ContentStudioProps) {
 
   return <section className="content-studio" aria-labelledby="content-studio-title">
     <header className="content-studio__header"><div><p>ESTUDIO DE CONTENIDO</p><h2 id="content-studio-title">Crea y controla tus próximas publicaciones</h2><span>Todo se guarda como borrador. La publicación real requiere tu autorización final.</span></div><button type="button" className="content-studio__create" onClick={createPost}>+ Crear publicación</button></header>
-    <div className="content-studio__body">
+    <div className="content-studio__body" inert={scheduling}>
       <aside className="content-studio__queue" aria-label="Cola de publicaciones">
-        <div className="content-studio__planned"><h3>Desde la agenda</h3><p>Elige un contenido para preparar su publicación.</p>{plannedLoading ? <p role="status">Cargando agenda…</p> : plannedError ? <p role="alert">{plannedError}</p> : planned.length ? <div className="content-studio__planned-list">{planned.map((item) => <button type="button" className="content-studio__planned-item" key={item.id} onClick={() => setPlannedEditor(item)}><strong>{item.title}</strong><small>{item.scheduled_date || 'Sin fecha'}{item.scheduled_time ? ` · ${item.scheduled_time.slice(0,5)}` : ''}</small><span>Preparar publicación ↗</span></button>)}</div> : <p>Los vídeos que coloques en la agenda aparecerán aquí.</p>}</div>
+        <div className="content-studio__planned"><h3>Desde la agenda</h3><p>Elige un contenido para preparar su publicación.</p>{plannedLoading ? <p role="status">Cargando agenda…</p> : plannedError ? <p role="alert">{plannedError}</p> : planned.length ? <div className="content-studio__planned-list">{planned.map((item) => <button type="button" className="content-studio__planned-item" key={item.id} onClick={() => setPlannedEditor(item)}><strong>{item.title}</strong><small>{item.scheduled_date || 'Sin fecha'}{item.scheduled_time ? ` · ${item.scheduled_time.slice(0,5)}` : ''}</small><span><Icon name="edit" size={15}/> Editar publicación</span></button>)}</div> : <p>Los contenidos que coloques en la agenda aparecerán aquí.</p>}</div>
         <h3 className="content-studio__queue-title">Borradores de este navegador</h3>
         <div className="content-studio__filters"><button type="button" className={filter === 'all' ? 'is-active' : ''} onClick={() => setFilter('all')}>Todas</button>{(Object.keys(statusCopy) as ContentStatus[]).map((status) => <button type="button" className={filter === status ? 'is-active' : ''} onClick={() => setFilter(status)} key={status}>{statusCopy[status].label}</button>)}</div>
-        <div className="content-studio__post-list">{visiblePosts.length ? visiblePosts.map((post) => <button type="button" key={post.id} className={post.id === activeId ? 'content-studio__post is-selected' : 'content-studio__post'} onClick={() => setActiveId(post.id)}><span className={`content-studio__status content-studio__status--${statusCopy[post.status].tone}`}>{statusCopy[post.status].label}</span><strong>{post.idea || 'Nueva publicación'}</strong><small>{formatDate(post.scheduledFor || post.updatedAt)}</small>{post.authorizedAt && <em>Autorizada</em>}{post.status === 'published' && <em>Modo local: no enviada</em>}</button>) : <p className="content-studio__empty">Aún no hay publicaciones en la cola. Crea una para empezar.</p>}</div>
+        <div className="content-studio__post-list">{visiblePosts.length ? visiblePosts.map((post) => <button type="button" key={post.id} className={post.id === activeId ? 'content-studio__post is-selected' : 'content-studio__post'} onClick={() => setActiveId(post.id)}><span className={`content-studio__status content-studio__status--${statusCopy[post.status].tone}`}>{statusCopy[post.status].label}</span><strong>{post.idea || 'Nueva publicación'}</strong><small>{formatDate(post.scheduledFor || post.updatedAt)}</small>{post.status === 'published' && <em>Modo local: no enviada</em>}</button>) : <p className="content-studio__empty">Aún no hay publicaciones en la cola. Crea una para empezar.</p>}</div>
       </aside>
       {active ? <div className="content-studio__editor">
         <div className="content-studio__step"><span>1</span><div><h3>Objetivo y enfoque</h3><p>Define qué debe conseguir esta publicación.</p></div></div>
-        <div className="content-studio__objectives">{objectives.map((item) => <button type="button" className={active.objective === item.value ? 'is-selected' : ''} key={item.value} onClick={() => updateActive({ objective: item.value })}><i>{item.icon}</i>{item.label}</button>)}</div>
+        <div className="content-studio__objectives">{objectives.map((item) => <button type="button" className={active.objective === item.value ? 'is-selected' : ''} key={item.value} onClick={() => updateActive({ objective: item.value })}><i><Icon name={item.icon}/></i>{item.label}</button>)}</div>
         {active.objective === 'other' && <label className="content-studio__field">Objetivo personalizado<input value={active.customObjective} onChange={(event) => updateActive({ customObjective: event.target.value })} placeholder="¿Qué quieres lograr?" /></label>}
         <label className="content-studio__field">Idea principal<textarea value={active.idea} onChange={(event) => updateActive({ idea: event.target.value })} placeholder="Resume el tema, el público y el mensaje que quieres transmitir." rows={3} /></label>
 
         <div className="content-studio__step"><span>2</span><div><h3>Visual</h3><p>Importa tu archivo o crea un visual con IA.</p></div></div>
-        <div className="content-studio__media-actions"><label className="content-studio__file">Importar imagen o vídeo<input type="file" accept="image/*,video/*" onChange={selectFile} /></label><select value={active.mediaType} onChange={(event) => updateActive({ mediaType: event.target.value as ContentPost['mediaType'] })}><option value="image">Imagen</option><option value="video">Vídeo</option></select></div>
-        <div className="content-studio__generate-visual"><input value={active.visualPrompt} onChange={(event) => updateActive({ visualPrompt: event.target.value })} placeholder="Describe el visual que quieres generar con IA" /><button type="button" onClick={() => void generateVisual()} disabled={isGeneratingVisual}>{isGeneratingVisual ? 'Generando…' : 'Generar visual con IA'}</button></div>
+        <div className="content-studio__media-actions"><label className="content-studio__file">Importar imagen o vídeo<input type="file" accept="image/*,video/*" onChange={selectFile} /></label><select aria-label="Tipo de contenido" value={active.mediaType} onChange={(event) => updateActive({ mediaType: event.target.value as ContentPost['mediaType'] })}><option value="image">Imagen</option><option value="video">Vídeo</option></select></div>
+        <div className="content-studio__generate-visual"><input aria-label="Descripción del visual" value={active.visualPrompt} onChange={(event) => updateActive({ visualPrompt: event.target.value })} placeholder="Describe el visual que quieres generar con IA" /><button type="button" onClick={() => void generateVisual()} disabled={isGeneratingVisual}>{isGeneratingVisual ? 'Generando…' : 'Generar visual con IA'}</button></div>
 
         <div className="content-studio__step"><span>3</span><div><h3>Texto y hashtags</h3><p>La IA propone; tú decides la versión final.</p></div><button type="button" className="content-studio__ai-button" onClick={() => void generateText()} disabled={isGeneratingText}>{isGeneratingText ? 'Generando…' : '✦ Generar con IA'}</button></div>
         <label className="content-studio__field">Descripción<textarea value={active.description} maxLength={2200} onChange={(event) => updateActive({ description: event.target.value })} placeholder="Escribe o genera una descripción para Instagram." rows={6} /><small>{active.description.length}/2200 caracteres</small></label>
@@ -165,11 +195,11 @@ function ContentStudio({ account }: ContentStudioProps) {
         <label className="content-studio__field">Llamada a la acción<input value={active.cta} onChange={(event) => updateActive({ cta: event.target.value })} placeholder="Por ejemplo: Guarda este post y compártelo." /></label>
         {active.previousDescriptions.length > 0 && <details className="content-studio__versions"><summary>Versiones anteriores ({active.previousDescriptions.length})</summary>{active.previousDescriptions.map((version, index) => <button type="button" key={`${version}-${index}`} onClick={() => updateActive({ description: version })}>Restaurar versión {index + 1}</button>)}</details>}
 
-        <div className="content-studio__step"><span>4</span><div><h3>Fecha prevista</h3><p>Elige una fecha para este borrador local. No se publicará automáticamente.</p></div></div>
+        <div className="content-studio__step"><span>4</span><div><h3>Fecha prevista</h3><p>Zona horaria · {zone}. Programar requiere una autorización posterior para publicar.</p></div></div>
         <div className="content-studio__schedule"><label>Fecha y hora<input type="datetime-local" value={active.scheduledFor} onChange={(event) => updateActive({ scheduledFor: event.target.value })} /></label></div>
-        <div className="content-studio__actions"><button type="button" onClick={() => setStatus('draft', 'Borrador guardado en este navegador.')}>Guardar borrador</button><button type="button" onClick={() => setStatus('review', 'Borrador marcado para revisión en este navegador.')}>Marcar para revisión</button><button type="button" onClick={() => { if (!active.scheduledFor) { setMessage('Elige primero una fecha y una hora.'); return } setStatus('scheduled', 'Fecha prevista guardada en este navegador. No se enviará automáticamente a Instagram.') }}>Guardar fecha prevista</button><button type="button" className="is-publish" onClick={publishNow}>Marcar como publicada manualmente</button></div>
-      </div> : <div className="content-studio__welcome"><span>✦</span><h3>Tu próximo contenido empieza aquí</h3><p>Crea una publicación, prepara el visual y revisa cada detalle antes de programarla.</p><button type="button" onClick={createPost}>Crear mi primera publicación</button></div>}
-      {active && <aside className="content-studio__preview" aria-label="Vista previa de Instagram"><p>VISTA PREVIA</p><div className="instagram-post"><header><b>◎</b><strong>{username}</strong><span>•••</span></header><div className={`instagram-post__visual instagram-post__visual--${active.mediaType}`}>{active.previewUrl ? active.mediaType === 'video' ? <video src={active.previewUrl} controls muted /> : <img src={active.previewUrl} alt="Previsualización seleccionada" /> : <><i>{active.mediaType === 'video' ? '▶' : '✦'}</i><span>{active.visualPrompt || 'Añade un visual para previsualizarlo aquí'}</span></>}</div><div className="instagram-post__content"><b>{username}</b> <span>{active.description || 'Tu descripción aparecerá aquí.'}</span><em>{active.hashtags}</em>{active.cta && <strong>{active.cta}</strong>}</div></div></aside>}
+        <div className="content-studio__actions"><button type="button" onClick={() => setStatus('draft', 'Borrador guardado en este navegador.')}>Guardar borrador</button><button type="button" onClick={() => setStatus('review', 'Borrador marcado para revisión en este navegador.')}>Marcar para revisión</button><button type="button" disabled={scheduling || isGeneratingText || isGeneratingVisual} onClick={schedule}><Icon name="calendar"/> {scheduling ? 'Guardando…' : account.source === 'instagram' ? 'Programar publicación' : 'Guardar fecha prevista'}</button><button type="button" className="is-publish" onClick={publishNow}>Marcar como publicada manualmente</button></div>
+      </div> : <div className="content-studio__welcome"><span><Icon name="sparkle"/></span><h3>Tu próximo contenido empieza aquí</h3><p>Crea una publicación, prepara el visual y revisa cada detalle antes de programarla.</p><button type="button" onClick={createPost}>Crear mi primera publicación</button></div>}
+      {active && <aside className="content-studio__preview" aria-label="Vista previa de Instagram"><p>VISTA PREVIA</p><div className="instagram-post"><header><b><Icon name="instagram"/></b><strong>{username}</strong><span>•••</span></header><div className={`instagram-post__visual instagram-post__visual--${active.mediaType}`}>{active.previewUrl ? active.mediaType === 'video' ? <video src={active.previewUrl} controls muted /> : <img src={active.previewUrl} alt="Previsualización seleccionada" /> : <><i><Icon name={active.mediaType === 'video' ? 'video' : 'post'} size={34}/></i><span>{active.visualPrompt || 'Añade un visual para previsualizarlo aquí'}</span></>}</div><div className="instagram-post__content"><b>{username}</b> <span>{active.description || 'Tu descripción aparecerá aquí.'}</span><em>{active.hashtags}</em>{active.cta && <strong>{active.cta}</strong>}</div></div></aside>}
     </div>{message && <p className="content-studio__message" role="status">{message}</p>}
     {plannedEditor && <TodayContentEditor key={plannedEditor.id} item={plannedEditor} account={account} zone={zone} onClose={() => setPlannedEditor(null)} onSaved={() => { setPlannedEditor(null); setReloadPlanned((value) => value + 1); window.dispatchEvent(new Event('radar:editorial-updated')); setMessage('Cambios guardados en el contenido de la agenda. No se ha publicado en Instagram.') }} />}
   </section>

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import './Login.css'
-import './palette.css'
+import Icon from '../../components/Icon'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 
+const invalid = 'El correo o la contraseña no son correctos.'
 const demoEmail = 'demo@demo.com'
 
 function LoginPage() {
@@ -12,26 +13,24 @@ function LoginPage() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!email || !password) {
-      setMessage('Completa tu correo y contraseña para continuar.')
-      return
-    }
-
-    if (email.trim().toLowerCase() !== demoEmail) {
-      setMessage('Este entorno está reservado para la cuenta de demostración indicada.')
-      return
-    }
-
-    const { error } = await supabase.auth.signInWithPassword({ email: demoEmail, password })
-    if (error) {
-      setMessage('No se ha podido iniciar sesión. Comprueba la cuenta demo y su contraseña configurada en Supabase Auth.')
-      return
-    }
-    navigate('/Dashboard')
+    if (busy) return
+    if (!password || email.trim().toLowerCase() !== demoEmail) return setMessage(invalid)
+    setBusy(true)
+    setMessage('')
+    try {
+      const { error, data } = await supabase.auth.signInWithPassword({ email: demoEmail, password })
+      if (error?.status === 429) return setMessage('Demasiados intentos. Espera un momento antes de volver a intentarlo.')
+      if (error && (error.status === 0 || !error.status || error.status >= 500)) throw error
+      if (error || !data.session) return setMessage(invalid)
+      navigate('/Dashboard')
+    } catch {
+      setMessage('No se pudo conectar con el servicio de acceso. Vuelve a intentarlo.')
+    } finally { setBusy(false) }
   }
 
   return (
@@ -45,16 +44,14 @@ function LoginPage() {
             <h1 id="brand-title">Tus redes, con una mirada más clara.</h1>
             <p>Convierte datos de Instagram en decisiones de contenido que impulsan tu comunidad.</p>
           </div>
-          <div className="analysis-orbit" aria-hidden="true">
-            <span className="analysis-orbit__ring analysis-orbit__ring--outer" />
-            <span className="analysis-orbit__ring analysis-orbit__ring--inner" />
-            <span className="analysis-orbit__dot" />
-            <span className="analysis-orbit__value">78<small>%</small></span>
-          </div>
-          <div className="insight-card" aria-label="Vista previa de análisis">
-            <div className="insight-card__header"><span>Rendimiento semanal</span></div>
-            <div className="insight-card__metric"><strong>+18,4%</strong><span>interacción</span></div>
-            <div className="mini-chart" aria-hidden="true"><span className="bar bar--one" /><span className="bar bar--two" /><span className="bar bar--three" /><span className="bar bar--four" /><span className="bar bar--five" /><span className="bar bar--six" /><i /></div>
+          <div className="welcome-visual" aria-hidden="true">
+            <svg viewBox="0 0 480 185" fill="none">
+              <path className="welcome-path" d="M5 151C80 149 80 66 140 86S224 159 288 94 369 104 464 18" stroke="#76efcd" strokeWidth="4" strokeLinecap="round" />
+              <path d="M441 15l26 0-1 26" stroke="#76efcd" strokeWidth="4" strokeLinecap="round" />
+            </svg>
+            <span><Icon name="post" size={32}/>Publicaciones</span>
+            <span><Icon name="heart" size={32}/>Interacciones</span>
+            <span><Icon name="users" size={32}/>Comunidad</span>
           </div>
         </div>
         <p className="brand-panel__footer">© 2026 Retorika Academy</p>
@@ -66,7 +63,6 @@ function LoginPage() {
           <header>
             <h2 id="access-title">Bienvenida de nuevo</h2>
             <p className="access-panel__intro">Accede a tu espacio de análisis y crecimiento.</p>
-            <p className="demo-access">Cuenta demo: <strong>demo@demo.com</strong></p>
           </header>
 
           {/* El envío del formulario ejecuta handleSubmit y valida el acceso. */}
@@ -76,17 +72,14 @@ function LoginPage() {
             <input id="email" type="email" autoComplete="email" placeholder="tu@empresa.com" value={email} onChange={(event) => setEmail(event.target.value)} />
             <div className="label-row">
               <label htmlFor="password">Contraseña</label>
-              <button className="text-button" type="button" onClick={() => setMessage('La recuperación de acceso estará disponible con el backend.')}>¿La has olvidado?</button>
             </div>
             <div className="password-field">
               <input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Introduce tu contraseña" value={password} onChange={(event) => setPassword(event.target.value)} />
               <button type="button" className="password-toggle" onClick={() => setShowPassword((currentValue) => !currentValue)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>{showPassword ? 'Ocultar' : 'Mostrar'}</button>
             </div>
-            <button className="primary-button" type="submit">Entrar en Radar</button>
-            {message && <p className="form-message" role="status">{message}</p>}
+            <button className="primary-button" type="submit" disabled={busy}>{busy ? 'Entrando…' : 'Entrar en Radar'}</button>
+            {message && <p className="form-message" role="alert">{message}</p>}
           </form>
-          <div className="access-panel__divider"><span>o</span></div>
-          <p className="request-access">¿Aún no tienes acceso? <button type="button" className="text-button" onClick={() => setMessage('La solicitud de acceso estará disponible próximamente.')}>Solicítalo aquí</button></p>
         </div>
       </section>
     </main>

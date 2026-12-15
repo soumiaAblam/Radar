@@ -59,7 +59,7 @@ Deno.serve(async (request) => {
   const admin = createClient(supabaseUrl, serviceRoleKey)
   const { data: oauthState, error: stateError } = await admin
     .from('instagram_oauth_states')
-    .select('id, user_id, connection_intent')
+    .select('id, target_account_id, user_id, connection_intent')
     .eq('state_hash', await sha256(state))
     .is('used_at', null)
     .gt('expires_at', new Date().toISOString())
@@ -74,7 +74,7 @@ Deno.serve(async (request) => {
     .from('instagram_oauth_states')
     .update({ used_at: new Date().toISOString() })
     .eq('id', oauthState.id)
-    .is('used_at', null)
+    .is('used_at', null).select('id').single()
 
   if (consumeError) {
     console.error('Instagram OAuth: no se ha podido consumir el estado.')
@@ -134,8 +134,12 @@ Deno.serve(async (request) => {
       ?.map((page) => page.instagram_business_account)
       .filter((account): account is NonNullable<MetaPage['instagram_business_account']> => Boolean(account?.id && account.username)) ?? []
 
-    let instagramAccount = instagramCandidates[0]
-    if (oauthState.connection_intent === 'additional_advanced') {
+    let instagramAccount: typeof instagramCandidates[number] | undefined = instagramCandidates[0]
+    if (oauthState.target_account_id) {
+      const { data: target } = await admin.from('instagram_accounts').select('instagram_user_id')
+        .eq('user_id', oauthState.user_id).eq('id', oauthState.target_account_id).maybeSingle()
+      instagramAccount = instagramCandidates.find(candidate => candidate.id === target?.instagram_user_id)
+    } else if (oauthState.connection_intent === 'additional_advanced') {
       // No reutilizamos la cuenta principal al solicitar una cuenta adicional.
       // Si la misma persona administra varias páginas, elegimos la primera
       // cuenta profesional distinta que aún no pertenezca a otro usuario.
@@ -148,7 +152,7 @@ Deno.serve(async (request) => {
           .eq('instagram_user_id', candidate.id)
           .maybeSingle()
         if (linkedAccountError) throw linkedAccountError
-        if (!linkedAccount || linkedAccount.user_id === oauthState.user_id) {
+        if (!linkedAccount) {
           instagramAccount = candidate
           break
         }
@@ -166,7 +170,7 @@ Deno.serve(async (request) => {
       .eq('instagram_user_id', instagramAccount.id)
       .maybeSingle()
 
-    if (existingError || (existingAccount && existingAccount.user_id !== oauthState.user_id)) {
+    if (existingError || (oauthState.target_account_id && existingAccount?.id !== oauthState.target_account_id) || (existingAccount && existingAccount.user_id !== oauthState.user_id)) {
       console.error('Instagram OAuth: la cuenta ya pertenece a otro usuario o no se ha podido leer.')
       return redirect(appOrigin, 'error', 'account_unavailable')
     }

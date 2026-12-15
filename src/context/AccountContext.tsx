@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useCallback, useRef, useState, type ReactNode } from 'react'
 import { ensureDemoSession, supabase } from '../lib/supabase'
 
 export type RadarAccount = {
@@ -10,10 +10,15 @@ export type RadarAccount = {
   connectionStatus?: 'pending' | 'connected' | 'expired' | 'error'
 }
 
+type Sync = 'busy' | 'done' | 'failed'
 type AccountContextValue = {
   accounts: RadarAccount[]
   selectedAccount: RadarAccount
   selectAccount: (accountId: string) => void
+  ready: boolean
+  accountError: string
+  syncState?: Sync
+  synchronize: () => Promise<void>
   refreshAccounts: () => Promise<void>
 }
 
@@ -38,7 +43,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [accounts, setAccounts] = useState<RadarAccount[]>(demoAccounts)
   const [selectedAccountId, setSelectedAccountId] = useState(getStoredAccountId)
 
-  const refreshAccounts = async () => {
+  const [accountError, setAccountError] = useState('')
+  const [ready, setReady] = useState(false)
+  const sessionUser = useRef<string | null>(null)
+  const revision = useRef(0)
+  const refreshAccounts = useCallback(async () => {
+    const current = ++revision.current
     try {
       await ensureDemoSession()
       const { data: userData, error: userError } = await supabase.auth.getUser()
@@ -47,7 +57,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       const accountsResult = await supabase
         .from('instagram_accounts')
         .select('id, username, auth_provider, connection_status')
-        .in('connection_status', isProtectedDemo ? ['pending', 'connected', 'expired', 'error'] : ['connected'])
+        .eq('user_id', userData.user.id)
         .order('created_at', { ascending: true })
       let data: Array<{ id: string, username: string, auth_provider?: string, connection_status?: 'pending' | 'connected' | 'expired' | 'error' }> | null = accountsResult.data
       let error = accountsResult.error
@@ -58,7 +68,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         const legacyQuery = await supabase
           .from('instagram_accounts')
           .select('id, username, connection_status')
-          .in('connection_status', isProtectedDemo ? ['pending', 'connected', 'expired', 'error'] : ['connected'])
+          .eq('user_id', userData.user.id)
           .order('created_at', { ascending: true })
         data = legacyQuery.data
         error = legacyQuery.error
@@ -76,36 +86,71 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       }))
 
       const nextAccounts = isProtectedDemo ? instagramAccounts : [...instagramAccounts, ...demoAccounts]
-      setAccounts(nextAccounts.length ? nextAccounts : demoAccounts)
-      setSelectedAccountId((currentId) => {
-        const accountStillExists = nextAccounts.some((account) => account.id === currentId)
-        return instagramAccounts.some((account) => account.id === currentId)
-          ? currentId
-          : nextAccounts[0]?.id ?? (accountStillExists ? currentId : demoAccounts[0].id)
-      })
+      if (current !== revision.current) return
+      setAccountError('')
+      setReady(true)
+      sessionUser.current = userData.user.id
+      const available = nextAccounts.length ? nextAccounts : demoAccounts
+      setAccounts(available)
+      setSelectedAccountId(id => available.find(a => a.id === id)?.id ?? available.find(a => a.isPrimary)?.id ?? available[0].id)
     } catch {
-      setAccounts(demoAccounts)
+      if (current !== revision.current) return
+      const { data } = await supabase.auth.getSession()
+      if (current !== revision.current) return
+      if (data.session) setAccountError('No se pudieron actualizar las cuentas.')
+      else { setAccounts(demoAccounts); setAccountError(''); setReady(true) }
     }
-  }
+  }, [])
 
   useEffect(() => {
-    void refreshAccounts()
-    const { data: listener } = supabase.auth.onAuthStateChange(() => { void refreshAccounts() })
-    return () => listener.subscription.unsubscribe()
-  }, [])
+    let timer: number | undefined
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      clearTimeout(timer)
+      if (!session) {
+        revision.current++
+        sessionUser.current = null
+        setAccounts(demoAccounts)
+        setAccountError('')
+        setReady(true)
+      } else {
+        if (sessionUser.current !== session.user.id) setReady(false)
+        timer = window.setTimeout(() => void refreshAccounts(), 0)
+      }
+    })
+    return () => { clearTimeout(timer); listener.subscription.unsubscribe() }
+  }, [refreshAccounts])
+
+  useEffect(() => {
+    if (!ready || !accounts.some(account => account.id === selectedAccountId)) return
+    try { window.localStorage.setItem(selectedAccountStorageKey, selectedAccountId) } catch { /* Sesión sin almacenamiento */ }
+  }, [accounts, selectedAccountId, ready])
 
   const selectAccount = (accountId: string) => {
     if (!accounts.some((account) => account.id === accountId)) return
     setSelectedAccountId(accountId)
-    try {
-      window.localStorage.setItem(selectedAccountStorageKey, accountId)
-    } catch {
-      // La selección sigue funcionando aunque el navegador no permita almacenamiento local.
-    }
   }
 
   const selectedAccount = accounts.find((account) => account.id === selectedAccountId) ?? accounts[0]
-  const value = useMemo(() => ({ accounts, selectedAccount, selectAccount, refreshAccounts }), [accounts, selectedAccount])
+  const pending = useRef(new Set<string>())
+  const [results, setResults] = useState<Record<string, Sync>>({})
+  const synchronize = async () => {
+    const { id, connectionStatus } = selectedAccount
+    if (pending.current.has(id) || connectionStatus !== 'connected') return
+    pending.current.add(id)
+    const update = (state: Sync) => setResults(previous => ({ ...previous, [id]: state }))
+    update('busy')
+    try {
+      await ensureDemoSession()
+      const { data, error } = await supabase.functions.invoke('instagram-sync', { body: { accountId: id } })
+      if (error || !Number.isInteger(data?.imported) || data.imported < 0 || data.error) throw error
+      window.dispatchEvent(new CustomEvent('radar:sync-complete', { detail: { accountId: id } }))
+      update('done')
+    } catch {
+      update('failed')
+      await refreshAccounts()
+    } finally { pending.current.delete(id) }
+  }
+  const value = { accounts, selectedAccount, selectAccount, ready, refreshAccounts, accountError, syncState: results[selectedAccount.id], synchronize }
 
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>
 }

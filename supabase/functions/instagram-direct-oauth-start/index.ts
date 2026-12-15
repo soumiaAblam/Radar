@@ -47,9 +47,18 @@ Deno.serve(async (request) => {
     return json({ error: 'La cuenta demo usa un enlace de autorización exclusivo para la propietaria de Retorika_Academy.' }, 403, allowedOrigin)
   }
 
+  const { accountId } = await request.json().catch(() => ({}))
+  if (accountId) {
+    const { data: target, error } = await admin.from('instagram_accounts').select('username')
+      .eq('user_id', userData.user.id).eq('id', accountId).eq('auth_provider', 'instagram').maybeSingle()
+    if (error || !target || target.username.toLowerCase() === 'retorika_academy') {
+      return json({ error: 'Cuenta no disponible.' }, 403, allowedOrigin)
+    }
+  }
   const state = `${crypto.randomUUID()}${crypto.randomUUID().replaceAll('-', '')}`
   const { error: stateError } = await admin.from('instagram_oauth_states').insert({
     user_id: userData.user.id,
+    target_account_id: accountId ?? null,
     state_hash: await sha256(state),
     expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
   })

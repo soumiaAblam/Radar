@@ -8,7 +8,7 @@ export function dayInTimeZone(now: Date, timeZone: string): string {
   } catch { return dayKey(now) }
 }
 
-export function scheduledVideos(items: ContentItem[], today: string, mode: 'today' | 'upcoming'): ContentItem[] {
-  return items.filter((item) => item.media_kind !== 'image' && item.status === 'scheduled' && item.scheduled_date && (mode === 'today' ? item.scheduled_date === today : item.scheduled_date >= today))
+export function scheduledPosts<T extends ContentItem>(items: T[], today: string, mode: 'today' | 'upcoming'): T[] {
+  return items.filter((item) => item.scheduled_time && item.status === 'scheduled' && item.scheduled_date && (mode === 'today' ? item.scheduled_date === today : item.scheduled_date >= today))
     .sort((a, b) => `${a.scheduled_date}T${a.scheduled_time || ''}`.localeCompare(`${b.scheduled_date}T${b.scheduled_time || ''}`) || a.title.localeCompare(b.title, 'es'))
 }

@@ -1,65 +1,141 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { RadarAccount } from '../../context/AccountContext'
-import { dayInTimeZone, scheduledVideos } from '../../lib/editorialAgenda'
-import { defaultSettings, parseDriveUrl, type ContentItem } from '../../lib/contentManagement'
+import { dayInTimeZone, scheduledPosts } from '../../lib/editorialAgenda'
+import { defaultSettings, type ContentItem } from '../../lib/contentManagement'
 import { useRadarClock } from '../../lib/radarWorkspace'
 import { ensureDemoSession, supabase } from '../../lib/supabase'
+import ContentThumbnail from '../../pages/ContentManagement/ContentThumbnail'
+import SectionHeading from '../SectionHeading'
+import Icon from '../Icon'
 import TodayContentEditor from './TodayContentEditor'
 import './editorial-agenda.css'
 
 type Props = { account: RadarAccount; mode: 'today' | 'upcoming' }
 type AgendaItem = ContentItem & { updated_at: string }
+const states = {
+  authorized:'Autorizada', sending:'En curso', failed:'Error de publicación', review:'Verificar envío en Instagram',
+  published:'Publicada', pending:'Pendiente de autorización', unavailable:'Autorización no disponible',
+}
+type State = keyof typeof states
 
 export default function EditorialAgenda({ account, mode }: Props) {
   const [items, setItems] = useState<AgendaItem[]>([])
-  const [editing, setEditing] = useState<AgendaItem | null>(null)
-  const [refreshVersion, setRefreshVersion] = useState(0)
+  const [orders, setOrders] = useState<Record<string,State>>({})
+  const [pending, setPending] = useState('')
+  const [revision, refresh] = useState(0)
   const [notice, setNotice] = useState('')
   const [zone, setZone] = useState(defaultSettings.timezone)
   const [loading, setLoading] = useState(account.source === 'instagram')
   const [error, setError] = useState('')
+  const [params, setParams] = useSearchParams()
   const now = useRadarClock()
   const today = dayInTimeZone(now, zone)
-  useEffect(() => { setEditing(null); setNotice('') }, [account.id])
+  const dashboard = mode === 'upcoming'
+  const requested = dashboard ? null : params.get('publicacion')
+
   useEffect(() => {
     let active = true, version = 0
+    if (account.source !== 'instagram') return
     const load = async () => {
       const current = ++version
-      if (account.source !== 'instagram') { setItems([]); setLoading(false); setError(''); return }
-      setLoading(true); setError('')
       try {
         await ensureDemoSession()
         const settings = await supabase.from('content_editorial_settings').select('timezone').eq('account_id', account.id).maybeSingle()
         if (settings.error) throw settings.error
         const nextZone = settings.data?.timezone || defaultSettings.timezone
-        const nextToday = dayInTimeZone(new Date(), nextZone)
         const all: AgendaItem[] = []
-        let offset = 0
+        const statuses: Record<string, State> = {}
         while (true) {
-          const result = await supabase.from('editorial_content').select('id,title,description,notes,drive_url,media_kind,status,scheduled_date,scheduled_time,updated_at').eq('account_id', account.id).eq('status', 'scheduled').gte('scheduled_date', nextToday).order('scheduled_date').order('scheduled_time').order('id').range(offset, offset + 999)
+          const result = await supabase.from('editorial_content').select('*', { count:'exact' })
+            .eq('account_id', account.id).eq('status', 'scheduled')
+            .order('scheduled_date').order('scheduled_time').order('id').range(all.length, all.length + 199)
           if (result.error) throw result.error
-          const page = (result.data ?? []) as AgendaItem[]
+          const page = result.data as AgendaItem[]
+          if (!page.length) break
+          const auth = await supabase.from('publication_orders').select('content_id,state')
+            .eq('account_id', account.id).in('content_id', page.map(item => item.id))
+          if (auth.error) page.forEach(item => { statuses[item.id] = 'unavailable' })
+          else auth.data.forEach(order => { statuses[order.content_id] = order.state })
           all.push(...page)
-          if (page.length < 1000) break
-          offset += page.length
+          if (result.count !== null && all.length >= result.count) break
         }
-        if (active && current === version) { setItems(all); setZone(nextZone) }
-      } catch { if (active && current === version) { setItems([]); setError('No se pudo cargar la agenda. Comprueba tu conexión e inténtalo de nuevo.') } }
-      finally { if (active && current === version) setLoading(false) }
+        if (active && current === version) {
+          setItems(all); setOrders(statuses); setZone(nextZone); setError('')
+        }
+      } catch {
+        if (active && current === version) setError('No se pudo actualizar la agenda. Comprueba tu conexión.')
+      } finally { if (active && current === version) setLoading(false) }
     }
     void load()
-    const refresh = () => { if (document.visibilityState === 'visible') void load() }
-    window.addEventListener('focus', refresh)
-    window.addEventListener('radar:editorial-updated', refresh)
-    document.addEventListener('visibilitychange', refresh)
-    return () => { active = false; version++; window.removeEventListener('focus', refresh); window.removeEventListener('radar:editorial-updated', refresh); document.removeEventListener('visibilitychange', refresh) }
-  }, [account.id, account.source, today, refreshVersion])
-  const visible = scheduledVideos(items, today, mode)
-  return <section className="editorial-agenda" aria-labelledby={`editorial-agenda-${mode}`}><div className="editorial-agenda__heading"><div><h2 id={`editorial-agenda-${mode}`}>{mode === 'today' ? 'Hoy' : 'Próximas publicaciones'}</h2><p>{mode === 'today' ? 'Vídeos previstos para hoy' : 'Vídeos pendientes desde hoy'}</p></div><Link to="/gestion-de-contenidos?vista=calendario">Abrir agenda ↗</Link></div>
-    {loading ? <p className="editorial-agenda__empty" role="status">Cargando agenda…</p> : error ? <p className="editorial-agenda__empty editorial-agenda__error" role="alert">{error}</p> : account.source !== 'instagram' ? <p className="editorial-agenda__empty">Selecciona una cuenta conectada para ver su agenda.</p> : !visible.length ? <p className="editorial-agenda__empty">{mode === 'today' ? 'No hay vídeos previstos para hoy.' : 'No hay vídeos previstos para los próximos días.'}</p> : <ul className="editorial-agenda__list">{visible.map((item) => <li key={item.id}><span className="editorial-agenda__icon" aria-hidden="true">▷</span><div><strong>{item.title}</strong><span>{item.scheduled_date === today ? 'Hoy' : new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${item.scheduled_date}T12:00:00Z`))} · {item.scheduled_time?.slice(0, 5)} · {zone}</span></div>{item.drive_url && parseDriveUrl(item.drive_url).valid && <a href={item.drive_url} target="_blank" rel="noopener noreferrer">Abrir archivo ↗</a>}{mode === 'today' && <button className="editorial-agenda__edit" type="button" onClick={() => { const selected = items.find((entry) => entry.id === item.id); if (selected) { setNotice(''); setEditing(selected) } }}>Editar publicación</button>}</li>)}</ul>}
-    {notice && <p className="editorial-agenda__note" role="status">{notice}</p>}
-    <p className="editorial-agenda__note">Fechas previstas en RADAR; no se publican automáticamente en Instagram.</p>
-    {editing && <TodayContentEditor key={editing.id} item={editing} account={account} zone={zone} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setRefreshVersion((value) => value + 1); window.dispatchEvent(new Event('radar:editorial-updated')); setNotice('Cambios guardados en la agenda de RADAR. No se ha publicado en Instagram.') }} />}
+    const reload = () => { if (document.visibilityState === 'visible') void load() }
+    const timer = window.setInterval(reload, 60000)
+    window.addEventListener('focus', reload)
+    window.addEventListener('radar:editorial-updated', reload)
+    return () => {
+      active = false; window.clearInterval(timer)
+      window.removeEventListener('focus', reload)
+      window.removeEventListener('radar:editorial-updated', reload)
+    }
+  }, [account.id, account.source, today, revision])
+
+  const selected = items.find(item => item.id === requested)
+  const editing = selected && !['sending','review','published'].includes(orders[selected.id]) ? selected : null
+  const closeEditor = () => {
+    const next = new URLSearchParams(params)
+    next.delete('publicacion')
+    setParams(next, {replace:true})
+  }
+  const authorize = async (item: AgendaItem) => {
+    if (pending) return
+    setPending(item.id); setNotice('')
+    try {
+      await ensureDemoSession()
+      const { data, error } = await supabase.functions.invoke('instagram-publish', {
+        body: { accountId: account.id, contentId: item.id, version: item.updated_at, zone },
+      })
+      if (error || data?.authorized !== item.id) {
+        const payload = await error?.context?.clone?.().json().catch(() => null)
+        setNotice(payload?.error || 'No se pudo confirmar la autorización. Comprueba la conexión y los permisos.')
+      }
+    } catch { setNotice('No se pudo verificar la autorización. Vuelve a intentarlo.') }
+    finally { setPending(''); refresh(v => v + 1) }
+  }
+  const visible = scheduledPosts(items, dashboard ? today : '', 'upcoming')
+  const locked = selected && !editing
+  return <section className="agenda" aria-labelledby="schedule-heading">
+    <SectionHeading icon="calendar" title="Publicaciones programadas" id="schedule-heading">
+      <Link to="/gestion-de-contenidos?vista=calendario">Abrir agenda <Icon name="arrow"/></Link>
+    </SectionHeading>
+    {error && <p role="alert">{error} <button onClick={() => refresh(v => v+1)}>Reintentar</button></p>}
+    {notice && <p role="status">{notice}</p>}
+    {loading ? <p role="status">Cargando agenda…</p> : !visible.length && !error ?
+      <p className="rr-empty"><Icon name="calendar" size={22}/>No hay publicaciones programadas.</p> :
+      <ul className="agenda-list">{visible.map(item => {
+        const state = orders[item.id] ?? 'pending'
+        const link = '/publicaciones?publicacion=' + encodeURIComponent(item.id)
+        return <li key={item.id} id={'post-' + item.id}>
+          <ContentThumbnail accountId={account.id} item={item}/>
+          <div>
+            <strong>{item.title}</strong>
+            <span>Instagram · @{account.handle} · {item.media_kind === 'image' ? 'Imagen' : 'Vídeo'}</span>
+            <time>{item.scheduled_date === today ? 'Hoy' : item.scheduled_date?.split('-').reverse().join('/')} · {item.scheduled_time?.slice(0,5)} · {zone}</time>
+            <span role="status">{state === 'authorized' && <Icon name="check"/>} {states[state]}</span>
+          </div>
+          <div className="agenda-actions">
+            {['pending','failed'].includes(state) && account.connectionStatus === 'connected' &&
+              <button disabled={!!pending} onClick={() => authorize(item)}><Icon name="shield"/>{pending === item.id ? 'Autorizando…' : 'Autorizar'}</button>}
+            {dashboard ? <Link to={link}>Ver publicación <Icon name="arrow" size={15}/></Link> :
+              !['sending','review','published'].includes(state) && <Link to={link}><Icon name="edit" size={16}/> Editar publicación</Link>}
+          </div>
+        </li>
+      })}</ul>}
+    {locked && <div className="rr-empty" role="status"><strong>{selected.title}</strong>
+      {selected.description} · {states[orders[selected.id]]}</div>}
+    {requested && !loading && !selected && !error && <p role="status">Esta publicación ya no está programada para la cuenta activa.</p>}
+    {editing && <TodayContentEditor key={editing.id} item={editing} account={account} zone={zone}
+      onClose={closeEditor} onSaved={() => {
+        closeEditor(); window.dispatchEvent(new Event('radar:editorial-updated')); setNotice('Cambios guardados en la agenda.')
+      }}/>}
   </section>
 }

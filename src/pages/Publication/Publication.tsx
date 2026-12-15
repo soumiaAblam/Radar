@@ -21,16 +21,22 @@ type ImportedPublication = { id:string; title:string | null; caption:string | nu
 
 function PublicationPage() {
   const { selectedAccount } = useAccount()
+  const [revision, refresh] = useState(0)
   const [records, setRecords] = useState(() => loadPublicationRecords(selectedAccount.id))
   const [filters, setFilters] = useState<PublicationFiltersState>({ format: 'all', period: 'all', topic: 'all', sort: 'recent' })
   const filteredRecords = useMemo(() => filterAndSortPublications(records, filters), [records, filters])
+
+  useEffect(() => {
+    const synced = (e: Event) => { if ((e as CustomEvent).detail?.accountId === selectedAccount.id) refresh(value => value + 1) }
+    window.addEventListener('radar:sync-complete', synced)
+    return () => window.removeEventListener('radar:sync-complete', synced)
+  }, [selectedAccount.id])
 
   useEffect(() => {
     let isCurrentAccount = true
     const localRecords = loadPublicationRecords(selectedAccount.id)
 
     if (selectedAccount.source === 'demo') {
-      setRecords(localRecords)
       return () => { isCurrentAccount = false }
     }
 
@@ -78,14 +84,12 @@ function PublicationPage() {
 
     void loadImportedRecords()
     return () => { isCurrentAccount = false }
-  }, [selectedAccount.id])
+  }, [selectedAccount.id, selectedAccount.source, revision])
 
   const saveRecord = (publication: PublicationRecordInput) => {
-    setRecords((currentRecords) => {
-      const nextRecords = [...currentRecords, createPublicationRecord(publication)].sort((first, second) => first.date.localeCompare(second.date))
-      savePublicationRecords(selectedAccount.id, nextRecords)
-      return nextRecords
-    })
+    const created = createPublicationRecord(publication)
+    savePublicationRecords(selectedAccount.id, [...loadPublicationRecords(selectedAccount.id), created])
+    setRecords(currentRecords => [...currentRecords, created].sort((a,b) => a.date.localeCompare(b.date)))
   }
 
   return (

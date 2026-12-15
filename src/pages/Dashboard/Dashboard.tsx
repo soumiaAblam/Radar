@@ -1,3 +1,4 @@
+import Icon from '../../components/Icon'
 import { useEffect, useMemo, useState } from 'react'
 import DataCollection from '../../components/DataCollection/DataCollection'
 import DashboardGoals from '../../components/DashboardGoals/DashboardGoals'
@@ -16,14 +17,15 @@ import { createSummaryAnalysis } from '../../lib/summaryAnalytics'
 import type { DailyMetrics } from '../../types/metrics'
 import './dashboard.css'
 import './dashboard-premium.css'
+import './overview.css'
 
-type ImportedPost = { id: string; title: string | null; caption: string | null; published_at: string | null; media_type: string; views: number | null; likes: number | null; comments: number | null; saves: number | null; shares: number | null; media_url?: string | null; thumbnail_url?: string | null }
+type ImportedPost = { unavailable_metrics?: string[] | null; metrics_synced_at?: string | null; id: string; title: string | null; caption: string | null; published_at: string | null; media_type: string; views: number | null; likes: number | null; comments: number | null; saves: number | null; shares: number | null; media_url?: string | null; thumbnail_url?: string | null }
 
 function localPosts(accountId: string): DashboardPost[] {
   return loadPublicationRecords(accountId).map((post) => ({
-    id: post.id, title: post.title, publishedAt: post.date ? `${post.date}T${post.time || '12:00'}:00` : null,
+    id: post.id, title: post.title, publishedAt: post.date ? `${post.date}T${post.time || '00:00'}:00` : null,
     format: post.format, views: post.views, likes: post.likes, comments: post.comments,
-    saves: post.saves, shares: post.shares, thumbnail: null, source: 'manual',
+    saves: post.saves, shares: post.shares, thumbnail: post.thumbnailUrl || null, source: 'manual',
   }))
 }
 
@@ -38,8 +40,6 @@ function DashboardPage() {
   useEffect(() => {
     let active = true
     let loadVersion = 0
-    setDailyRecords(loadDailyMetrics(selectedAccount.id))
-    setPosts([])
     const load = async () => {
       const version = ++loadVersion
       const manual = localPosts(selectedAccount.id)
@@ -49,20 +49,27 @@ function DashboardPage() {
       try {
         await ensureDemoSession()
         const base = 'id,title,caption,published_at,media_type,views,likes,comments,saves,shares'
-        const result = await supabase.from('media_metrics').select(`${base},media_url,thumbnail_url`).eq('account_id', selectedAccount.id).order('published_at', { ascending: false })
-        let data: ImportedPost[]
-        if (result.error && (result.error.code === '42703' || result.error.code === 'PGRST204')) {
-          const legacy = await supabase.from('media_metrics').select(base).eq('account_id', selectedAccount.id).order('published_at', { ascending: false })
-          if (legacy.error) throw legacy.error
-          data = (legacy.data ?? []) as unknown as ImportedPost[]
-        } else {
-          if (result.error) throw result.error
-          data = (result.data ?? []) as unknown as ImportedPost[]
+        const data: ImportedPost[] = []
+        let fields = base + ',media_url,thumbnail_url,unavailable_metrics,metrics_synced_at'
+        while (active && version === loadVersion) {
+          const result = await supabase.from('media_metrics').select(fields, { count: 'exact' })
+            .eq('account_id', selectedAccount.id).order('published_at', { ascending: false }).order('id')
+            .range(data.length, data.length + 499)
+          if (result.error) {
+            if (fields !== base && ['42703', 'PGRST204'].includes(result.error.code)) {
+              fields = fields.includes('unavailable_metrics') ? base + ',media_url,thumbnail_url' : base
+              continue
+            }
+            throw result.error
+          }
+          if (!result.data.length) break
+          data.push(...result.data as unknown as ImportedPost[])
+          if (result.count !== null && data.length >= result.count) break
         }
         const imported: DashboardPost[] = data.map((post) => ({
           id: post.id, title: post.title || post.caption?.split('\n')[0] || 'Publicación de Instagram',
-          publishedAt: post.published_at, format: post.media_type, views: post.views, likes: post.likes,
-          comments: post.comments, saves: post.saves, shares: post.shares,
+          syncedAt: post.metrics_synced_at, publishedAt: post.published_at, format: post.media_type, views: post.unavailable_metrics?.includes('views') ? null : post.views, likes: post.unavailable_metrics?.includes('likes') ? null : post.likes,
+          comments: post.unavailable_metrics?.includes('comments') ? null : post.comments, saves: post.unavailable_metrics?.includes('saves') ? null : post.saves, shares: post.unavailable_metrics?.includes('shares') ? null : post.shares,
           thumbnail: post.thumbnail_url || (post.media_type !== 'reel' ? post.media_url : null) || null, source: 'instagram',
         }))
         if (active && version === loadVersion) {
@@ -82,19 +89,17 @@ function DashboardPage() {
   }, [selectedAccount.id, selectedAccount.source])
 
   const saveRecord = (metrics: DailyMetrics) => {
-    setDailyRecords((records) => {
-      const next = [...records.filter((record) => record.date !== metrics.date), metrics].sort((a, b) => a.date.localeCompare(b.date))
-      saveDailyMetrics(selectedAccount.id, next)
-      return next
-    })
+    const next = [...dailyRecords.filter(record => record.date !== metrics.date), metrics].sort((a,b) => a.date.localeCompare(b.date))
+    saveDailyMetrics(selectedAccount.id, next)
+    setDailyRecords(next)
   }
 
   return <div className="dashboard-layout"><Sidebar /><div className="dashboard-shell"><Header title="Resumen" showPeriod={false} /><main className="dashboard-content summary-page premium-summary">
     <DashboardPerformance posts={posts} daily={dailyRecords} loading={loading} error={error} />
     <EditorialAgenda account={selectedAccount} mode="upcoming" />
-    <DashboardGoals key={selectedAccount.id} accountId={selectedAccount.id} />
-    <details className="premium-manual"><summary><span>＋</span> Registrar métricas manuales <small>Seguidores, alcance y otros datos</small></summary><DataCollection records={dailyRecords} onSave={saveRecord} /></details>
-    <details className="premium-manual"><summary><span>✦</span> Diagnóstico y plan semanal <small>Consulta el análisis anterior</small></summary><div className="premium-legacy"><WeeklyDiagnosis recordCount={dailyRecords.length} analysis={analysis} /><WeeklyPlan records={dailyRecords} /></div></details>
+    <DataCollection records={dailyRecords} onSave={saveRecord} />
+    <DashboardGoals accountId={selectedAccount.id} />
+    <details className="premium-manual"><summary><Icon name="bars" size={24}/> Diagnóstico y plan semanal <small>Consulta el análisis anterior</small></summary><div className="premium-legacy"><WeeklyDiagnosis recordCount={dailyRecords.length} analysis={analysis} /><WeeklyPlan records={dailyRecords} /></div></details>
     <footer className="premium-summary__footer"><span>RETORIKA <strong>RADAR</strong></span><span>Un paso más cerca de crecer. ✦</span></footer>
   </main></div></div>
 }

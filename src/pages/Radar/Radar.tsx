@@ -14,13 +14,18 @@ import './Radar.css'
 
 function RadarPage() {
   const { selectedAccount } = useAccount()
+  const [revision, refresh] = useState(0)
+  useEffect(() => {
+    const synced = (event: Event) => { if ((event as CustomEvent).detail?.accountId === selectedAccount.id) refresh(value => value + 1) }
+    window.addEventListener('radar:sync-complete', synced)
+    return () => window.removeEventListener('radar:sync-complete', synced)
+  }, [selectedAccount.id])
   const [records, setRecords] = useState<PublicationRecord[]>(() => loadPublicationRecords(selectedAccount.id))
 
   useEffect(() => {
     let isCurrentAccount = true
     const localRecords = loadPublicationRecords(selectedAccount.id)
     if (selectedAccount.source === 'demo') {
-      setRecords(localRecords)
       return () => { isCurrentAccount = false }
     }
 
@@ -64,7 +69,7 @@ function RadarPage() {
 
     void loadImportedRecords()
     return () => { isCurrentAccount = false }
-  }, [selectedAccount.id, selectedAccount.source])
+  }, [selectedAccount.id, selectedAccount.source, revision])
 
   const insights = createRadarInsights(records)
   return (

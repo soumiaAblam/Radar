@@ -1,0 +1,45 @@
+const paths = {
+  carousel: 'M6 3h10v13H3V3h3Zm2 17h12V7',
+  story: 'M12 2a10 10 0 1 1-7 17M3 16l-1-3M2 10l1-3m2-2 3-2m9 9a5 5 0 1 1-10 0 5 5 0 1 1 10 0Z',
+  grid: 'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z',
+  list: 'M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13',
+  folder: 'M3 5h6l2 3h10v12H3Z',
+  globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2q-8 10 0 20 8-10 0-20Z',
+  pin: 'M12 22S4 14 4 9a8 8 0 1 1 16 0q0 5-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+  instagram: 'M8 3h8q5 0 5 5v8q0 5-5 5H8q-5 0-5-5V8q0-5 5-5ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM17.5 6.5h.1',
+  heart: 'M12 21 3.8 13C-2 6.8 6.6-1 12 6.1 17.4-1 26 6.8 20.2 13Z',
+  eye: 'M1.5 12Q12-4 22.5 12 12 28 1.5 12ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z',
+  users: 'M12 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM2 20q0-5.5 6.5-5.5T15 20M16 5q6 .7 2 6l-2 .5M17 15q5 .5 5 5',
+  comment: 'M21 11a9 8.5 0 0 1-12 8L3 21l1.5-5A9 8.5 0 1 1 21 11ZM8 10h8m-8 4h5',
+  save: 'M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4Z',
+  share: 'm2 10 20-8-8 20-3-9ZM11 13 22 2',
+  post: 'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3ZM3 16l5-5 4 4 3-3 6 6M16 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0Z',
+  video: 'M6 4h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V7q0-3 3-3Zm4 4 6 4-6 4Z',
+  edit: 'M4 16 17 3q1-1 2 0l2 2q1 1 0 2L8 20l-5 1ZM15 5l4 4',
+  trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15m-9 4v7m4-7v7',
+  plus: 'M4 12h16M12 4v16', close: 'M5 5l14 14M5 19 19 5',
+  check: 'm4 12 5 5 11-11', down: 'm6 9 6 6 6-6', arrow: 'M3 12h17m-7-7 7 7-7 7',
+  external: 'M14 3h7v7M21 3 10 14M10 4H4v16h16v-6',
+  sync: 'M3 11a9 9 0 0 1 16-4l2 2m0-6v6h-6m6 4a9 9 0 0 1-16 4l-2-2m0 6v-6h6',
+  switch: 'M3 7h17l-4-4M21 17H4l4 4',
+  settings: 'm10 2-.8 2.6-2 .9-2.5-1.1L2 9l2.2 2v2L2 15l2.7 4.6 2.5-1.1 2 .9L10 22h4l.8-2.6 2-.9 2.5 1.1L22 15l-2.2-2v-2L22 9l-2.7-4.6-2.5 1.1-2-.9L14 2ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z',
+  shield: 'M12 2 3.5 5.5Q3 18 12 22q9-4 8.5-16.5ZM8.5 12l2.5 2.5 5-5',
+  unlink: 'M14 6l2-2a3.5 3.5 0 0 1 5 5l-4 4M10 18l-2 2a3.5 3.5 0 0 1-5-5l4-4M3 3l18 18M9 3v2M3 9h2m10 12v-2m6-4h-2',
+  target: 'M20.5 9A9 9 0 1 1 15 3.5M17 12a5 5 0 1 1-5-5m0 5 6-6m-1 1V4l3-3v3h3l-3 3Z',
+  trophy: 'M6 3h12v6a6 6 0 1 1-12 0ZM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v6m-4 0h8',
+  star: 'm12 2 3 6.4 7 1-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-1Z',
+  trend: 'M3 18 9 11l4 4 8-10m-7 0h7v7',
+  bars: 'M4 20v-6m5 6V9m5 11V4m5 16v-9',
+  calendar: 'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2Zm2-2v4m10-4v4M3 10h18M7 15h2m4 0h2',
+  clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v6l4 2',
+  register: 'M9 20H4V4h15v5M7 8h8m-8 4h4m1 6 7-7 3 3-7 7-4 1Z',
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6',
+  alert: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v7m0 4h.1',
+  sparkle: 'M10 4q0 9 8 9-8 0-8 9 0-9-8-9 8 0 8-9ZM19 2v6m-3-3h6',
+}
+export type IconName = keyof typeof paths
+
+export default function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  return <svg className="rr-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.85" aria-hidden="true"><path d={paths[name]} /></svg>
+}
