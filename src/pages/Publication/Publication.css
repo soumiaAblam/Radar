@@ -45,7 +45,7 @@
 .pub-advice button:hover { text-decoration:underline; }
 .pub-more,.pub-end { justify-self:center; color:#345684; }
 .pub-more { background:white; border:1px solid #cbdbf4; padding:.8rem 1rem; border-radius:.65rem; }
-.pub-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem; }
+.pub-metrics { display:grid; justify-content:start; grid-template-columns:repeat(4,minmax(0,max-content)); gap:1rem 1.5rem; }
 .pub-metrics > div { display:grid; grid-template-columns:auto 1fr; gap:.25rem .6rem; color:#1558be; font-weight:650; font-size:.84rem; align-content:start; }
 .pub-metrics svg { grid-row:1/3; }
 .pub-metrics strong { font-size:1.38rem; grid-column:2; overflow-wrap:anywhere; }
@@ -62,7 +62,7 @@
   .content-studio .content-studio__preview { grid-column:1; }
   .content-studio .content-studio__welcome { min-height:230px; }
   .pub-tabs button strong { max-width:none; }
-  .pub-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .pub-metrics { grid-template-columns:repeat(2,minmax(0,max-content)); gap:1rem; }
   .publication-filters .publication-filters__heading { flex-wrap:wrap; }
   .publication-filters .publication-filters__selects { grid-template-columns:1fr; display:grid; }
   .publication-page .pub-intro { padding:.3rem 1rem; }
