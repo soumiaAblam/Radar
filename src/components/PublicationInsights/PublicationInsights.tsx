@@ -71,12 +71,20 @@ function PublicationInsights({ records, onOpen }: Props) {
     <section className="pub-advice">
       <Lens/>
       <div>
-        <h2>Diagnóstico</h2>
-        {compare ? <>
-          <p><b>Compara las aperturas.</b> Reutiliza el inicio de la pieza con mayor engagement en otra del mismo formato. Compara los resultados al cabo de los mismos días.</p>
-          <div className="pub-examples">{example(best)}<span>frente a</span>{example(low)}</div>
-        </> : <p>{rated.length < 2 ? 'Registra vistas e interacciones en al menos dos publicaciones para comparar su engagement.' : 'Con resultados similares, prueba dos aperturas para un mismo tema y compara su engagement.'}</p>}
-        {saves && <p><b>{names[saves.label as keyof typeof names]}</b> lideran con <b>{format(saves.average)} guardados de media</b>. Prueba una guía breve en ese formato y compara.</p>}
+        <h2>Diagnóstico y recomendaciones</h2>
+        <ol>
+          <li>
+            {compare ? <>
+              <p><b>Prueba el inicio de la publicación con mayor engagement.</b> Úsalo en otra del mismo formato y compara ambas tras el mismo número de días.</p>
+              <div className="pub-examples">{example(best)}<span>frente a</span>{example(low)}</div>
+            </> : rated.length < 2
+              ? <p><b>Completa las métricas.</b> Registra vistas e interacciones en al menos dos publicaciones para comparar su engagement.</p>
+              : <p><b>Prueba dos aperturas para un mismo tema.</b> El engagement es similar entre tus publicaciones. Compara los resultados de ambas versiones.</p>}
+          </li>
+          {saves && <li>
+            <p><b>Publica una guía breve en formato de {names[saves.label as keyof typeof names].toLowerCase()}.</b> Es el formato con más guardados. Comprueba si la guía supera su media de <b>{format(saves.average)} por publicación</b>.</p>
+          </li>}
+        </ol>
       </div>
     </section>
   </div>

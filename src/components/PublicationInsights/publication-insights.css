@@ -20,13 +20,17 @@
 .format-art { width:43%; flex:none; max-width:245px; }
 .pub-winner h3 { margin:.12em 0; font-size:clamp(1.65rem,2.85cqw,2.6rem); letter-spacing:-.045em; line-height:1.1; }
 .pub-winner strong { color:#087254; font-size:clamp(2.2rem,4cqw,3.55rem); }
-.pub-advice { display:flex; align-items:flex-start; gap:1.45rem; border-top:1px solid #d6e4f6; padding-top:1.45rem; line-height:1.5; font-size:.96rem; }
+.pub-advice { display:flex; align-items:flex-start; gap:1.45rem; border-top:1px solid #d6e4f6; padding-top:1.45rem; line-height:1.55; font-size:clamp(1.03rem,1.58cqw,1.125rem); }
 .pub-advice>svg { width:clamp(58px,7cqw,100px); flex:none; }
 .pub-advice>div { min-width:0; }
-.pub-advice h2 { font-size:1.25rem; }
-.pub-advice p { margin:.45rem 0 0; }
-.pub-examples { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .85rem; margin:.4rem 0 .55rem; font-size:.85rem; color:#50617e; }
-.pub-examples button { max-width:100%; min-height:32px; }
+.pub-advice h2 { font-size:clamp(1.25rem,2cqw,1.5rem); line-height:1.25; }
+.pub-advice ol { margin:1.1rem 0 0; padding-left:1.45em; max-width:80ch; }
+.pub-advice li { padding-left:.3em; }
+.pub-advice li::marker { color:#145abe; font-weight:750; }
+.pub-advice li + li { margin-top:1.4rem; }
+.pub-advice p { margin:0; }
+.pub-examples { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .85rem; margin:.5rem 0 0; font-size:.94rem; color:#50617e; }
+.pub-examples button { max-width:100%; min-height:34px; font-size:1rem; }
 .pub-examples button span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; max-width:32ch; }
 .pub-examples b { white-space:nowrap; color:#b6095d; }
 @container (max-width:1070px) {
@@ -43,8 +47,8 @@
   .pub-times>div { flex-direction:column; text-align:center; gap:.25rem; }
   .pub-times svg { width:54px; }
   .pub-advice { display:block; }
-  .pub-advice>svg { float:left; width:45px; margin:-.5rem .75rem .4rem 0; }
-  .pub-advice p { clear:both; }
+  .pub-advice>svg { float:left; width:45px; margin:0 .75rem .8rem 0; }
+  .pub-advice ol { clear:both; padding-top:.35rem; }
   .pub-examples { flex-direction:column; align-items:flex-start; gap:0; }
   .pub-examples button { justify-content:space-between; width:100%; min-height:38px; }
 }
