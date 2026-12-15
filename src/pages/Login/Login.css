@@ -57,7 +57,7 @@
 .welcome-visual span:last-child { left:66%; top:8%; color:#047453; }
 .access-panel .password-toggle { color:#155aba; min-height:36px; }
 .access-form .form-message { color:#932041; background:#fff1f4; }
-@media(prefers-reduced-motion:no-preference){.welcome-path {stroke-dasharray:600; animation:trace 1.4s ease-out both} @keyframes trace{from{stroke-dashoffset:600}}}
+
 @media(min-width:901px) and (max-width:1100px){.brand-panel{padding-inline:2rem}}
 @media(max-width:900px){.brand-panel{display:block;padding:1.25rem 1.5rem}.brand-panel__content{min-height:0;max-width:32rem;margin:auto}.brand-panel .brand{font-size:.82rem}.brand-panel h1{font-size:clamp(1.5rem,5vw,2rem);max-width:24ch;margin:1rem 0 0}.brand-panel__copy p,.brand-panel__footer,.mobile-brand{display:none}.welcome-visual{margin:.5rem auto 0;max-width:21rem}.welcome-visual span{padding:.5rem}.access-panel{min-height:0;display:grid;padding:1rem}.access-form{margin-top:1.3rem}.access-panel h2{font-size:1.65rem}}
 

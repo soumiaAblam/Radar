@@ -59,9 +59,10 @@ export default function DashboardPerformance({ posts, daily, loading, error }: P
   return <>
     <div className="summary-intro">
       <h1>Cada dato cuenta, <em>hagamos que crezca.</em></h1>
-      <svg viewBox="0 0 220 70" fill="none" aria-hidden="true">
+      <svg className="growth-art" viewBox="0 0 220 70" fill="none" aria-hidden="true">
         <circle cx="146" cy="27" r="52" stroke="#bfd3fe"/><circle cx="146" cy="27" r="34" stroke="#c6d9fc"/>
-        <path d="M5 64Q41 58 67 34T116 39T186 14m-17 1 19-2-2 17" stroke="#1867e5" strokeWidth="3" strokeLinecap="round"/>
+        <path className="growth-line" pathLength="1" d="M5 64Q41 58 67 34T116 39T186 14" stroke="#1867e5" strokeWidth="3" strokeLinecap="round"/>
+        <path className="growth-tip" d="M169 15l19-2-2 17" stroke="#1867e5" strokeWidth="3" strokeLinecap="round"/>
         <circle cx="70" cy="32" r="6" fill="#dc176c"/><circle cx="133" cy="45" r="5" fill="#00a970"/>
       </svg>
     </div>

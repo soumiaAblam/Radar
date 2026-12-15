@@ -44,10 +44,10 @@ function LoginPage() {
             <h1 id="brand-title">Tus redes, con una mirada más clara.</h1>
             <p>Convierte datos de Instagram en decisiones de contenido que impulsan tu comunidad.</p>
           </div>
-          <div className="welcome-visual" aria-hidden="true">
+          <div className="welcome-visual growth-art" aria-hidden="true">
             <svg viewBox="0 0 480 185" fill="none">
-              <path className="welcome-path" d="M5 151C80 149 80 66 140 86S224 159 288 94 369 104 464 18" stroke="#76efcd" strokeWidth="4" strokeLinecap="round" />
-              <path d="M441 15l26 0-1 26" stroke="#76efcd" strokeWidth="4" strokeLinecap="round" />
+              <path className="growth-line" pathLength="1" d="M5 151C80 149 80 66 140 86S224 159 288 94 369 104 464 18" stroke="#76efcd" strokeWidth="4" strokeLinecap="round" />
+              <path className="growth-tip" d="M441 15l26 0-1 26" stroke="#76efcd" strokeWidth="4" strokeLinecap="round" />
             </svg>
             <span><Icon name="post" size={32}/>Publicaciones</span>
             <span><Icon name="heart" size={32}/>Interacciones</span>

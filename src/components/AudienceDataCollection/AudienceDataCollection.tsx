@@ -1,73 +1,82 @@
-import { useDismiss } from '../../lib/useDismiss'
 import { useState, type FormEvent } from 'react'
 import type { AudienceMetrics } from '../../types/audience'
+import { localDateKey } from '../../lib/dashboardAnalytics'
 import './audience-data-collection.css'
 
-type AudienceDataCollectionProps = {
+type Props = {
   records: AudienceMetrics[]
   onSave: (metrics: AudienceMetrics) => void
 }
 
-const emptyAudienceMetrics: AudienceMetrics = {
-  date: new Date().toISOString().slice(0, 10),
-  totalFollowers: 0,
-  newFollowers: 0,
-  lostFollowers: 0,
-  womenPercentage: 0,
-  menPercentage: 0,
-  topAgeRange: '',
-  topCountry: '',
-  topCity: '',
-  peakDay: '',
-  peakTime: '',
-}
+const groups = [
+  { title: 'Seguidores', fields: [
+    ['totalFollowers', 'Seguidores actuales'], ['newFollowers', 'Nuevos seguidores'], ['lostFollowers', 'Bajas'],
+  ] },
+  { title: 'Perfil de la comunidad', fields: [
+    ['womenPercentage', 'Mujeres (%)'], ['menPercentage', 'Hombres (%)'], ['topAgeRange', 'Edad principal', '25–34'],
+    ['topCountry', 'País principal', 'España'], ['topCity', 'Ciudad principal', 'Madrid'],
+  ] },
+  { title: 'Mayor actividad', fields: [
+    ['peakDay', 'Día de mayor actividad', 'Miércoles'], ['peakTime', 'Hora de mayor actividad', '19:00–21:00'],
+  ] },
+] as const
 
-function AudienceDataCollection({ records, onSave }: AudienceDataCollectionProps) {
-  const [isFormOpen, setIsFormOpen] = useState(false)
-  const [metrics, setMetrics] = useState<AudienceMetrics>(emptyAudienceMetrics)
+type Draft = Partial<Record<keyof AudienceMetrics, string>>
+
+export default function AudienceDataCollection({ records, onSave }: Props) {
+  const [date, setDate] = useState(() => localDateKey(new Date()))
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const [message, setMessage] = useState('')
+  const saved = records.find(record => record.date === date)
 
-  const saveMetrics = (event: FormEvent<HTMLFormElement>) => {
+  function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    onSave(metrics)
-    setMessage(`Datos de audiencia del ${metrics.date} guardados en este navegador.`)
+    const form = new FormData(event.currentTarget)
+    const value = (key: keyof AudienceMetrics) => String(form.get(key) ?? '').trim()
+    try {
+      onSave({
+        date, totalFollowers: Number(value('totalFollowers')), newFollowers: Number(value('newFollowers')),
+        lostFollowers: Number(value('lostFollowers')), womenPercentage: Number(value('womenPercentage')),
+        menPercentage: Number(value('menPercentage')), topAgeRange: value('topAgeRange'),
+        topCountry: value('topCountry'), topCity: value('topCity'), peakDay: value('peakDay'), peakTime: value('peakTime'),
+      })
+      setDrafts(current => ({ ...current, [date]: {} }))
+      setMessage('Estadísticas guardadas en este navegador.')
+    } catch {
+      setMessage('No se pudieron guardar los datos. Comprueba el almacenamiento del navegador.')
+    }
   }
 
-  const panel = useDismiss<HTMLElement>(isFormOpen, () => setIsFormOpen(false))
-  return (
-    <section ref={panel} className="audience-data-collection" aria-labelledby="audience-data-title">
-      <header>
-        <div><p>FUENTE DE DATOS</p><h2 id="audience-data-title">Registra los datos de tu audiencia</h2></div>
-        <span>{records.length} registros</span>
-      </header>
-      <div className="audience-data-collection__sources">
-        <article><b>Instagram</b><span>Demografía no sincronizada</span><p>Las publicaciones pueden sincronizarse, pero los datos demográficos de esta sección se introducen manualmente.</p></article>
-        <article><b>Registro manual</b><span>{records.length ? 'En uso' : 'Disponible'}</span><p>Introduce los datos que ves en las estadísticas de tu cuenta.</p></article>
+  return <form className="aud-record" onSubmit={save} onChange={() => setMessage('')}>
+    <p>Introduce los datos de las estadísticas de Instagram. Todos los campos son obligatorios.</p>
+    <div className="aud-record__date">
+      <label>Fecha<input type="date" required value={date} onChange={event => setDate(event.target.value)} /></label>
+      {records.length > 0 && <label>Registros guardados
+        <select value={saved?.date ?? ''} onChange={event => setDate(event.target.value)}>
+          <option value="" disabled>Elige una fecha</option>
+          {[...records].reverse().map(record => <option key={record.date} value={record.date}>{record.date.split('-').reverse().join('/')}</option>)}
+        </select>
+      </label>}
+    </div>
+    {groups.map(group => <fieldset key={group.title} disabled={!date}>
+      <legend>{group.title}</legend>
+      <div className="aud-record__fields">
+        {group.fields.map(([key, label, example]) => {
+          const percent = key.endsWith('Percentage')
+          return <label key={key}>{label}
+            <input name={key} required type={example ? 'text' : 'number'} placeholder={example}
+              min={example ? undefined : 0} max={percent ? 100 : undefined} step={percent ? 'any' : undefined}
+              pattern={example ? '.*\\S.*' : undefined}
+              value={drafts[date]?.[key] ?? saved?.[key] ?? ''}
+              onChange={event => {
+                const value = event.target.value
+                setDrafts(current => ({ ...current, [date]: { ...current[date], [key]: value } }))
+              }}/>
+          </label>
+        })}
       </div>
-      <button type="button" className="audience-data-collection__toggle" aria-expanded={isFormOpen} onClick={() => setIsFormOpen((isOpen) => !isOpen)}>
-        {isFormOpen ? 'Ocultar registro manual' : '+ Añadir datos de audiencia'}
-      </button>
-      {isFormOpen && (
-        <form className="audience-data-collection__form" onSubmit={saveMetrics}>
-          <label>Fecha<input type="date" value={metrics.date} onChange={(event) => setMetrics((current) => ({ ...current, date: event.target.value }))} required /></label>
-          <div className="audience-data-collection__fields">
-            <label>Seguidores actuales<input type="number" min="0" value={metrics.totalFollowers} onChange={(event) => setMetrics((current) => ({ ...current, totalFollowers: Number(event.target.value) }))} required /></label>
-            <label>Nuevos seguidores<input type="number" min="0" value={metrics.newFollowers} onChange={(event) => setMetrics((current) => ({ ...current, newFollowers: Number(event.target.value) }))} required /></label>
-            <label>Bajas<input type="number" min="0" value={metrics.lostFollowers} onChange={(event) => setMetrics((current) => ({ ...current, lostFollowers: Number(event.target.value) }))} required /></label>
-            <label>Mujeres (%)<input type="number" min="0" max="100" value={metrics.womenPercentage} onChange={(event) => setMetrics((current) => ({ ...current, womenPercentage: Number(event.target.value) }))} required /></label>
-            <label>Hombres (%)<input type="number" min="0" max="100" value={metrics.menPercentage} onChange={(event) => setMetrics((current) => ({ ...current, menPercentage: Number(event.target.value) }))} required /></label>
-            <label>Edad principal<input type="text" value={metrics.topAgeRange} onChange={(event) => setMetrics((current) => ({ ...current, topAgeRange: event.target.value }))} placeholder="Por ejemplo: 25–34" required /></label>
-            <label>País principal<input type="text" value={metrics.topCountry} onChange={(event) => setMetrics((current) => ({ ...current, topCountry: event.target.value }))} placeholder="Por ejemplo: España" required /></label>
-            <label>Ciudad principal<input type="text" value={metrics.topCity} onChange={(event) => setMetrics((current) => ({ ...current, topCity: event.target.value }))} placeholder="Por ejemplo: Madrid" required /></label>
-            <label>Día de mayor actividad<input type="text" value={metrics.peakDay} onChange={(event) => setMetrics((current) => ({ ...current, peakDay: event.target.value }))} placeholder="Por ejemplo: Miércoles" required /></label>
-            <label>Hora de mayor actividad<input type="text" value={metrics.peakTime} onChange={(event) => setMetrics((current) => ({ ...current, peakTime: event.target.value }))} placeholder="Por ejemplo: 19:00–21:00" required /></label>
-          </div>
-          <button type="submit">Guardar datos de audiencia</button>
-        </form>
-      )}
-      {message && <p className="audience-data-collection__message" role="status">{message}</p>}
-    </section>
-  )
+    </fieldset>)}
+    <button className="aud-button" type="submit" disabled={!date}>{saved ? 'Actualizar registro' : 'Guardar datos de audiencia'}</button>
+    <p role="status">{message}</p>
+  </form>
 }
-
-export default AudienceDataCollection

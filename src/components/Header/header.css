@@ -42,7 +42,9 @@
 .app-header .active-account { display:grid; flex:none; max-width:32%; }
 .active-account > span { color:#526687; font-size:.75rem; font-weight:600; }
 .active-account strong,.sync-link,.account-control,.manage-panel button,.manage-panel strong,.switch-panel button,.account-notice { display:flex; align-items:center; gap:.45rem; }
-.active-account strong { font-size:1.04rem; color:#087453; overflow-wrap:anywhere; }
+.active-account > span:first-child { color:#087453; font-weight:700; }
+.active-account strong svg { color:#dc216c; }
+.active-account strong { font-size:1.04rem; color:#101014; overflow-wrap:anywhere; }
 .active-account .sync-link { justify-self:start; padding:0; border:0; background:none; color:#1e57b0; min-height:28px; font-size:.78rem; font-weight:620; text-align:left; }
 .sync-link:hover { text-decoration:underline; }
 .sync-link--busy svg { animation:sync 1s linear infinite; }

@@ -56,7 +56,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .header-panel, .profile-edit-modal__card { border-color: var(--rr-line); border-radius: 1rem; box-shadow: 0 22px 52px rgba(20,48,97,.18); }
 
 /* Surfaces, cards and interactive elements */
-.aud-card, .cm-panel, .cm-drive-panel, .premium-panel, .premium-chart-card, .insights-panel, .radar-overview, .rw-panel, .publication-library, .publication-metric-card, .summary-insight-card, .metric-card, .growth-overview {
+.cm-panel, .cm-drive-panel, .premium-panel, .premium-chart-card, .insights-panel, .radar-overview, .rw-panel, .publication-library, .publication-metric-card, .summary-insight-card, .metric-card, .growth-overview {
   border-color: var(--rr-line) !important;
   border-radius: 20px !important;
   box-shadow: var(--rr-shadow) !important;
@@ -139,4 +139,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 @media (max-width:349px) {
   .sidebar-link {font-size:.6rem}
+}
+
+/* El trazo enlaza los hitos antes de que aparezca la punta. */
+@media (prefers-reduced-motion: no-preference) {
+  .growth-art .growth-line {
+    stroke-dasharray: 1;
+    animation: growth-draw 1.65s cubic-bezier(.36,.1,.25,1) both;
+  }
+  .growth-art > span, .growth-art > circle[fill], .growth-art .growth-tip {
+    animation: growth-arrive .48s cubic-bezier(.22,.85,.25,1) .18s both;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .growth-art > span:nth-of-type(2), .growth-art > circle[fill]:nth-last-child(2) { animation-delay: .48s; }
+  .growth-art > span:last-child, .growth-art > circle[fill]:last-child { animation-delay: .83s; }
+  .growth-art .growth-tip { animation-delay: 1.29s; }
+  @keyframes growth-draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+  @keyframes growth-arrive { from { opacity: 0; translate: 0 6px; scale: .88 } to { opacity: 1; translate: 0; scale: 1 } }
 }
