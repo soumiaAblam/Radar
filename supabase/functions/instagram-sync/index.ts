@@ -80,7 +80,13 @@ async function getInsights(version: string, mediaId: string, accessToken: string
 Deno.serve(async (request) => {
   const appOrigin = Deno.env.get('APP_ORIGIN') ?? ''
   const requestOrigin = request.headers.get('Origin') ?? ''
-  const allowedOrigin = requestOrigin === appOrigin || requestOrigin === 'http://localhost:5173' || requestOrigin === 'http://127.0.0.1:5173'
+  const allowedOrigins = [
+    appOrigin,
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'https://radar-git-feature-radar-evolucion-integral-ablam1.vercel.app',
+  ]
+  const allowedOrigin = allowedOrigins.includes(requestOrigin)
     ? requestOrigin
     : appOrigin
 
