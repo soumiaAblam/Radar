@@ -85,3 +85,11 @@ La versión anterior montaba todas las tarjetas, invertía el orden solicitado y
 El índice de texto y métricas se conserva completo en memoria para filtrar y calcular las estadísticas. Las tarjetas ya recorridas permanecen montadas para mantener la posición, con renderizado diferido fuera de pantalla. El engagement es la media de los porcentajes individuales de interacciones sobre visualizaciones calculables. Los valores ausentes y las tasas sin denominador se excluyen. Se requieren dos grupos de dos o más casos y se descartan empates a la precisión mostrada. La hora se agrupa en franjas y se analiza por separado del día. Las publicaciones antiguas pueden conservar ceros importados sin metadatos de disponibilidad.
 
 Validación integrada con 50 pruebas, TypeScript, Vite, análisis estático, SQL aislado e inspección en Chromium a 320, 390, 768, 1024, 1440 y 1920 px. Ocho avisos previos del analizador y un aviso de tamaño del paquete. Quedan la verificación con una cuenta real que conceda permisos de publicación y la comprobación externa del envío, excluida de estas pruebas.
+
+## Publicaciones · segunda iteración
+
+R01–R05 completados. La biblioteca prepara lotes de 24, reserva el espacio multimedia y conserva la geometría de las tarjetas anteriores. La carga diferida del navegador se aplica a las miniaturas. Rendimiento abre por defecto y analiza la cuenta completa. Explora conserva sus filtros y Estudio mantiene los borradores. Los tres podios usan las métricas originales y la diana identifica la prioridad de mejora. La infografía presenta por separado el engagement, los horarios y el formato líder. El diagnóstico permite abrir los ejemplos comparados.
+
+Verificación local en Chromium de 320 a 1920 px, con axe a 390, 768 y 1440 px. En la prueba con 1003 registros simulados se verificaron la paginación, el fallo, el reintento y el cambio de cuenta. Con miniaturas demoradas, al pasar de 24 a 48 se mantuvieron la posición de desplazamiento y la geometría de la última tarjeta anterior. Compilación correcta, 50 pruebas superadas y ocho avisos previos de lint. Vite mantiene el aviso por tamaño del paquete.
+
+Sin requisitos pendientes de esta iteración. Siguiente comprobación tras desplegar la rama, revisar la disponibilidad de miniaturas de Instagram en cuenta conectada. Sin cambios de backend.

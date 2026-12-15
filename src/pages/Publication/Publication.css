@@ -3,7 +3,6 @@
   --blue:#145aca; --muted:#50617e; color:#152753; gap:1.55rem;
 }
 .publication-page [role=tabpanel]:not([hidden]) { display:grid; gap:1.6rem; grid-template-columns:minmax(0,1fr); }
-.publication-page .pub-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .pub-intro svg { display:block; min-width:90px; }
 @media(prefers-reduced-motion:no-preference) {
   .pub-intro .paper { animation:paper-in .85s cubic-bezier(.2,.8,.2,1) both; }
@@ -42,8 +41,8 @@
 .publication-filters .publication-filters__heading p { color:#485f80; display:block; }
 .publication-filters .publication-filters__selects { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
 .publication-filters .publication-filters__selects :is(select,label) { width:100%; min-width:0; }
-.pub-jump,.pub-more,.pub-advice button { color:#1255b5; font-weight:650; font-size:.875rem; display:inline-flex; gap:.5rem; align-items:center; text-decoration:none; background:none; border:none; padding:0; }
-.pub-jump:hover,.pub-advice button:hover { text-decoration:underline; }
+.pub-more,.pub-advice button { color:#1255b5; font-weight:650; font-size:.875rem; display:inline-flex; gap:.5rem; align-items:center; text-decoration:none; background:none; border:none; padding:0; }
+.pub-advice button:hover { text-decoration:underline; }
 .pub-more,.pub-end { justify-self:center; color:#345684; }
 .pub-more { background:white; border:1px solid #cbdbf4; padding:.8rem 1rem; border-radius:.65rem; }
 .pub-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem; }

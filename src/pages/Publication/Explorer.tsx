@@ -22,9 +22,9 @@ function manualRecords(id:string) {
 
 const pageSize = 24
 
-export default function Explorer() {
+export default function Explorer({active, visited}: {active:number; visited:number[]}) {
   const { selectedAccount } = useAccount()
-  const [limit, setLimit] = useState(pageSize)
+  const [limit, setLimit] = useState(0)
   const [loading, setLoading] = useState(selectedAccount.source === 'instagram')
   const [error,setError] = useState('')
   const [preview,setPreview] = useState<PublicationRecord | null>(null)
@@ -49,6 +49,7 @@ export default function Explorer() {
   const reload = useCallback(() => {
     setError('')
     setLoading(true)
+    setLimit(0)
     refresh(value => value + 1)
   }, [])
   useEffect(() => {
@@ -126,7 +127,7 @@ export default function Explorer() {
   }, [selectedAccount.id, selectedAccount.source, revision])
 
   const saveRecord = (publication: PublicationRecordInput) => {
-    setLimit(pageSize)
+    setLimit(0)
     const created = createPublicationRecord(publication)
     savePublicationRecords(selectedAccount.id, [...loadPublicationRecords(selectedAccount.id), created])
     setRecords(currentRecords => [...currentRecords, created.views > 0 ? created : {...created,engagement:NaN}].sort((a,b) => a.date.localeCompare(b.date)))
@@ -136,17 +137,27 @@ export default function Explorer() {
   const more = useCallback(() => setLimit(count => count + pageSize), [])
   const shown = Math.min(limit,filteredRecords.length)
   return <>
-    <PublicationFilters records={records} filters={filters} onSave={saveRecord} onChange={next => {
-      setLimit(pageSize)
-      setFilters(next)
-    }} filtered={filteredRecords} count={shown} loading={loading}/>
-    {error && <p role="alert">{error} <button onClick={reload}>Reintentar</button></p>}
-    {!loading && <PublicationLibrary records={filteredRecords} hasRecords={!!records.length} limit={shown}
-      accountId={selectedAccount.id} onOpen={open} more={more} />}
-    {!loading && filteredRecords.length > 0 && <>
-      <PublicationRankings records={filteredRecords} onOpen={open}/>
-      <PublicationInsights records={filteredRecords} onOpen={open}/>
-    </>}
+    <div role="tabpanel" id="pub-panel-0" aria-labelledby="pub-tab-0" hidden={active !== 0}>
+      {visited.includes(0) && (loading ? <p role="status"><span className="aud-spinner"/> Cargando publicaciones…</p>
+        : <>
+          {error && <p role="alert">{error} <button onClick={reload}>Reintentar</button></p>}
+          {records.length ? <>
+            <PublicationRankings records={records} account={selectedAccount.id} onOpen={open}/>
+            <PublicationInsights records={records} onOpen={open}/>
+          </> : !error && <p className="rr-empty">Añade publicaciones en Explora o sincroniza tu cuenta para analizar el rendimiento.</p>}
+        </>)}
+    </div>
+    <div role="tabpanel" id="pub-panel-1" aria-labelledby="pub-tab-1" hidden={active !== 1}>
+      {visited.includes(1) && <>
+        <PublicationFilters records={records} filters={filters} onSave={saveRecord} onChange={next => {
+          setLimit(0)
+          setFilters(next)
+        }} filtered={filteredRecords} count={shown} loading={loading}/>
+        {error && <p role="alert">{error} <button onClick={reload}>Reintentar</button></p>}
+        {!loading && <PublicationLibrary records={filteredRecords} hasRecords={!!records.length} limit={shown}
+          pageSize={pageSize} active={active === 1} accountId={selectedAccount.id} onOpen={open} more={more} />}
+      </>}
+    </div>
     {preview && <PublicationPreview key={preview.id} record={preview} onClose={() => setPreview(null)} loading={preview.imported && preview.mediaUrl === undefined && !previewError}/>}
   </>
 }

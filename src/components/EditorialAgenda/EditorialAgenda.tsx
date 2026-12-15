@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import type { RadarAccount } from '../../context/AccountContext'
 import { dayInTimeZone, scheduledPosts } from '../../lib/editorialAgenda'
 import { defaultSettings, type ContentItem } from '../../lib/contentManagement'
@@ -29,7 +29,8 @@ export default function EditorialAgenda({ account, mode }: Props) {
   const [zone, setZone] = useState(defaultSettings.timezone)
   const [loading, setLoading] = useState(account.source === 'instagram')
   const [error, setError] = useState('')
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
   const now = useRadarClock()
   const today = dayInTimeZone(now, zone)
   const dashboard = mode === 'upcoming'
@@ -85,7 +86,7 @@ export default function EditorialAgenda({ account, mode }: Props) {
   const closeEditor = () => {
     const next = new URLSearchParams(params)
     next.delete('publicacion')
-    setParams(next, {replace:true})
+    navigate({search:next.toString(),hash:'#estudio'}, {replace:true})
   }
   const authorize = async (item: AgendaItem) => {
     if (pending) return

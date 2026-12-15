@@ -10,6 +10,8 @@ type Props = {
   records: PublicationRecord[]
   hasRecords:boolean
   limit:number
+  pageSize:number
+  active:boolean
   accountId:string
   onOpen:(item:PublicationRecord) => void
   more:() => void
@@ -41,61 +43,68 @@ const Result = memo(function Result({record, media, onOpen}: {
   </article>
 })
 
-export default function PublicationLibrary({ records, hasRecords, limit, accountId, onOpen, more }: Props) {
+export default function PublicationLibrary({ records, hasRecords, limit, pageSize, active, accountId, onOpen, more }: Props) {
   const sentinel = useRef<HTMLButtonElement>(null)
-  const firstNew = useRef<number | null>(null)
+  const firstNew = useRef<{records:PublicationRecord[]; index:number} | null>(null)
   const grid = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (firstNew.current !== null) {
-      grid.current?.children[firstNew.current]?.querySelector('button')?.focus()
+    if (firstNew.current?.records === records && limit > firstNew.current.index) {
+      grid.current?.children[firstNew.current.index]?.querySelector('button')?.focus()
       firstNew.current = null
     }
-  },[limit])
+  },[limit,records])
   const [media,setMedia] = useState<MediaMap>({})
-  const [failed,setFailed] = useState(false)
-  const [retry,setRetry] = useState(0)
+  const [request,setRequest] = useState<{records:PublicationRecord[]; failed:boolean} | null>(null)
   const visible = records.slice(0,limit)
-  const batch = visible.filter(record => record.imported && !media[record.id]).slice(0,24).map(record => record.id).join(',')
   const hasMore = limit < records.length
+  const failed = request?.records === records && request.failed
+  const pending = hasMore && !failed && (!limit || request?.records === records)
 
   useEffect(() => {
-    if (!batch) return
+    if (!pending || !active) return
     const controller = new AbortController()
-    void loadMedia(accountId,batch.split(','),controller.signal).then(result => {
-      if (!controller.signal.aborted) {
-        setMedia(previous => ({...previous,...result}))
-        setFailed(false)
+    const ids = records.slice(limit,limit + pageSize).filter(row => row.imported && !media[row.id]).map(row => row.id)
+    // Incorpora el lote y sus miniaturas juntos sin desmontar los resultados anteriores.
+    const frame = requestAnimationFrame(async () => {
+      try {
+        const result = ids.length ? await loadMedia(accountId,ids,controller.signal) : null
+        if (controller.signal.aborted) return
+        if (result) setMedia(previous => ({...previous,...result}))
+        setRequest(null)
+        more()
+      } catch {
+        if (!controller.signal.aborted) setRequest({records,failed:true})
       }
-    }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
-    return () => controller.abort()
-  },[batch,accountId,retry])
+    })
+    return () => { cancelAnimationFrame(frame); controller.abort() }
+  },[pending,active,records,limit,pageSize,media,accountId,more])
 
   useEffect(() => {
     const button = sentinel.current
-    if (!button || !hasMore || !window.IntersectionObserver) return
+    if (!button || !active || pending || failed || !window.IntersectionObserver) return
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && entry.boundingClientRect.top >= 0 && button.getClientRects().length && document.activeElement !== button && document.activeElement?.id !== 'rendimiento') {
+      if (entry.isIntersecting && button.getClientRects().length && document.activeElement !== button) {
         observer.disconnect()
-        more()
+        setRequest({records,failed:false})
       }
-    }, {rootMargin:'240px'})
+    }, {rootMargin:'0px 0px 360px'})
     observer.observe(button)
     return () => observer.disconnect()
-  },[hasMore,limit,more,records])
+  },[active,pending,failed,limit,records])
 
   if (!records.length) return <p className="rr-empty">{hasRecords ? 'Ninguna publicación coincide con estos filtros.' : 'Aún no hay publicaciones registradas.'}</p>
   return <>
     <div className="pub-results" ref={grid}>
       {visible.map(record => <Result key={record.id} record={record} media={media[record.id]} onOpen={onOpen}/>)}
     </div>
-    {batch && failed && <p role="alert">No se pudieron cargar las miniaturas. <button onClick={() => {
-      setFailed(false)
-      setRetry(value => value + 1)
-    }}>Reintentar</button></p>}
-    {hasMore ? <button className="pub-more" ref={sentinel} onClick={() => {
-      firstNew.current = limit
-      more()
-    }}>Cargar más publicaciones</button>
+    {pending ? <span className="pub-progress" role="status"><span className="aud-spinner" aria-hidden="true"/>
+      {limit ? 'Cargando más publicaciones…' : 'Preparando publicaciones…'}</span>
+      : failed ? <div className="pub-progress" role="alert">No se pudo preparar el lote.
+        <button className="pub-more" onClick={() => setRequest({records,failed:false})}>Reintentar</button></div>
+      : hasMore ? <button className="pub-more" ref={sentinel} onClick={() => {
+        firstNew.current = {records,index:limit}
+        setRequest({records,failed:false})
+      }}>Cargar más publicaciones</button>
       : <small className="pub-end">Fin de los resultados · {records.length}</small>}
   </>
 }

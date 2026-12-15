@@ -1,17 +1,19 @@
+import { Preview } from '../DashboardPerformance/PostSummary'
+import { loadMedia, type MediaMap } from '../PublicationLibrary/media'
 import { publicationRanking } from '../../lib/publicationAnalytics'
 import { metricText } from '../PublicationLibrary/metrics'
 import Icon from '../../components/Icon'
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useMemo, useEffect, useRef, useState } from 'react'
 import type { PublicationRecord } from '../../types/publication'
 import './publication-rankings.css'
 
 const rankings = [
-  { title: 'Mejores reels', detail: 'Ordenados por visualizaciones' },
-  { title: 'Mejores carruseles', detail: 'Ordenados por guardados' },
-  { title: 'Oportunidades de mejora', detail: 'Menor engagement entre las publicaciones con visualizaciones' },
+  { title: 'Mejores reels', detail: 'Más visualizaciones' },
+  { title: 'Mejores carruseles', detail: 'Más guardados' },
+  { title: 'Oportunidades de mejora', detail: 'Primero, las de menor engagement' },
 ]
 
-type PublicationRankingsProps = { records: PublicationRecord[]; onOpen: (record: PublicationRecord) => void }
+type PublicationRankingsProps = { account:string; records: PublicationRecord[]; onOpen: (record: PublicationRecord) => void }
 
 function safeMediaUrl(value?:string | null) {
   if (!value) return null
@@ -36,25 +38,47 @@ export function PublicationPreview({ record, onClose, loading }: { loading?:bool
   </dialog>
 }
 
-function PublicationRankings({ records, onOpen }: PublicationRankingsProps) {
-  const metrics = ['views','saves','engagement'] as const
-  return <section className="publication-rankings" id="rendimiento" tabIndex={-1}>
-    <h2>Rendimiento por formato</h2>
+const metrics = ['views','saves','engagement'] as const
+const labels = ['Visualizaciones','Guardados','Engagement']
+const icons = ['eye','save','heart'] as const
+const formats = {reel:'Reel',carousel:'Carrusel',image:'Imagen',story:'Historia'}
+
+function PublicationRankings({ records, account, onOpen }: PublicationRankingsProps) {
+  const groups = useMemo(() => metrics.map(metric => publicationRanking(records,metric)),[records])
+  const [media,setMedia] = useState<MediaMap>({})
+  useEffect(() => {
+    const ids = [...new Set(groups.flat().filter(({record}) => record.imported).map(({record}) => record.id))]
+    if (!ids.length) return
+    const controller = new AbortController()
+    void loadMedia(account,ids,controller.signal).then(result => {
+      if (!controller.signal.aborted) setMedia(result)
+    }).catch(() => { /* Conserva el icono. Al abrir la publicación se reintenta la descarga. */ })
+    return () => controller.abort()
+  },[groups,account])
+
+  return <section className="publication-rankings" aria-label="Rendimiento por formato">
     {rankings.map(({title,detail}, index) => {
       const metric = metrics[index]
-      const ranking = publicationRanking(records, metric)
+      const ranking = groups[index]
       const opportunity = metric === 'engagement'
-      return <section key={metric} className="pub-ranking">
-        <h3><Icon name={index === 0 ? 'video' : opportunity ? 'target' : 'carousel'}/>{title}</h3>
-        <p>{detail}</p>
+      return <section key={metric} className={'pub-ranking by-' + metric}>
+        <header><Icon name={index === 0 ? 'video' : opportunity ? 'target' : 'carousel'} size={25}/>
+          <h2>{title}</h2><p>{detail}</p>
+        </header>
         <div className="pub-podium">
-          {ranking.map(({record,rank}) =>
-            <button type="button" className={opportunity ? 'improve' : 'place-' + rank} key={record.id} onClick={() => onOpen(record)}>
-              <span className="podium"><strong>{rank}</strong>{rank === 1 && !opportunity && <Icon name="trophy" size={23}/>}</span>
-              <span className="rank-text">{record.title}</span>
-              <b>{metricText(record[metric], opportunity ? '%' : '')} {['vistas','guardados','engagement'][index]}</b>
-              <Icon name="arrow" size={16}/>
-            </button>)}
+          {ranking.map(({record,rank}) => {
+            const item = {...record,...media[record.id]}
+            const thumbnail = safeMediaUrl(item.thumbnailUrl) ||
+              (item.format === 'image' || item.format === 'carousel' ? safeMediaUrl(item.mediaUrl) : null)
+            return <button type="button" className={'place-' + rank} key={record.id} onClick={() => onOpen(item)}>
+              <span className="podium"><strong><span className="sr-only">{opportunity ? 'Prioridad ' : 'Puesto '}</span>{rank}</strong>
+                {rank === 1 && <Icon name={opportunity ? 'target' : 'trophy'} size={20}/>}</span>
+              <Preview post={{format:item.format,thumbnail}}/>
+              <span className="rank-text" title={item.title}><span className="sr-only">{formats[item.format]} · </span>{item.title}</span>
+              <span className="rank-value"><Icon name={icons[index]} size={20}/><b>{metricText(item[metric], opportunity ? ' %' : '')}</b></span>
+              <span className="rank-label">{labels[index]}</span>
+            </button>
+          })}
         </div>
         {!ranking.length && <small>Sin publicaciones con esta métrica.</small>}
       </section>

@@ -10,12 +10,12 @@ const stats = {
 } satisfies Record<string, [IconName,string]>
 const awards: Record<string,IconName> = { 'Más comentarios':'comment', 'Más visualizaciones':'eye', 'Más likes':'heart' }
 
-export function Preview({ post }: { post: DashboardPost }) {
+export function Preview({ post }: { post: Pick<DashboardPost, 'thumbnail' | 'format'> }) {
   const [failed, setFailed] = useState('')
   return <div className="post-preview">
     {post.thumbnail && /^https:\/\//.test(post.thumbnail) && failed !== post.thumbnail
       ? <img src={post.thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(post.thumbnail!)} />
-      : <Icon name={post.format === 'reel' ? 'video' : 'post'} size={34} />}
+      : <Icon name={post.format === 'reel' ? 'video' : post.format === 'carousel' ? 'carousel' : post.format === 'story' ? 'story' : 'post'} size={34} />}
   </div>
 }
 

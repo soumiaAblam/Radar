@@ -10,17 +10,24 @@ import { useAccount } from '../../context/AccountContext'
 import Explorer from './Explorer'
 import './Publication.css'
 
+const tabs = [
+  ['#rendimiento', 'trend', 'Rendimiento por formato', 'Compara y descubre patrones'],
+  ['#explorar', 'search', 'Explora tus publicaciones', 'Busca y filtra tu biblioteca'],
+  ['#estudio', 'edit', 'Estudio de contenido', 'Crea, revisa y programa'],
+] as const
+
 function PublicationPage() {
   const { selectedAccount } = useAccount()
   const location = useLocation()
   const navigate = useNavigate()
-  const exploring = location.hash === '#explorar' && !new URLSearchParams(location.search).has('publicacion')
+  const hashTab = tabs.findIndex(([hash]) => hash === location.hash)
+  const active = hashTab >= 0 ? hashTab : new URLSearchParams(location.search).has('publicacion') ? 2 : 0
   const [openedAI, setOpenedAI] = useState(false)
-  const [visited, setVisited] = useState(exploring)
+  const [visited, setVisited] = useState<number[]>([])
+  if (!visited.includes(active)) setVisited([...visited, active])
 
   function switchTab(index: number) {
-    if (index) setVisited(true)
-    navigate(index ? '#explorar' : '#estudio', {preventScrollReset:true})
+    if (index !== active) navigate({search:location.search, hash:tabs[index][0]}, {preventScrollReset:true})
   }
 
   return (
@@ -44,34 +51,36 @@ function PublicationPage() {
             </svg>
           </div>
           <div role="tablist" aria-label="Publicaciones" className="aud-tabs pub-tabs">
-            {['Estudio de contenido', 'Explora tus publicaciones'].map((title, index) => {
-              const selected = exploring === Boolean(index)
+            {tabs.map(([,icon,title,description], index) => {
+              const selected = active === index
               return <button role="tab" id={'pub-tab-' + index} key={title} aria-controls={'pub-panel-' + index}
                 aria-selected={selected} tabIndex={selected ? 0 : -1}
                 onClick={() => switchTab(index)}
                 onKeyDown={event => {
                   if (!['ArrowRight','ArrowLeft','Home','End'].includes(event.key)) return
                   event.preventDefault()
-                  const next = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : 1 - index
+                  const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length
                   const button = document.getElementById('pub-tab-' + next)
                   button?.focus()
                   button?.click()
                 }}>
-                <Icon name={index ? 'search' : 'edit'} size={24}/><strong>{title}</strong>
-                <small>{index ? 'Filtra, compara y analiza' : 'Crea, revisa y programa'}</small>
+                <Icon name={icon} size={24}/><strong>{title}</strong>
+                <small>{description}</small>
               </button>
             })}
           </div>
-          <div role="tabpanel" id="pub-panel-0" aria-labelledby="pub-tab-0" hidden={exploring}>
-            <ContentStudio account={selectedAccount} />
-            <EditorialAgenda account={selectedAccount} mode="today" />
-            <details className="studio-ai" onToggle={event => { if (event.currentTarget.open) setOpenedAI(true) }}>
-              <summary><Icon name="sparkle"/> Estudio IA · Propuestas para revisar <Icon name="down"/></summary>
-              {openedAI && <DailyProposals account={selectedAccount} />}
-            </details>
-          </div>
-          <div role="tabpanel" id="pub-panel-1" aria-labelledby="pub-tab-1" hidden={!exploring}>
-            {(visited || exploring) && <Explorer />}
+          {visited.some(index => index < 2)
+            ? <Explorer active={active} visited={visited}/>
+            : tabs.slice(0,2).map(([hash], i) => <div key={hash} role="tabpanel" hidden id={'pub-panel-' + i} aria-labelledby={'pub-tab-' + i}/>)}
+          <div role="tabpanel" id="pub-panel-2" aria-labelledby="pub-tab-2" hidden={active !== 2}>
+            {visited.includes(2) && <>
+              <ContentStudio account={selectedAccount} />
+              <EditorialAgenda account={selectedAccount} mode="today" />
+              <details className="studio-ai" onToggle={event => { if (event.currentTarget.open) setOpenedAI(true) }}>
+                <summary><Icon name="sparkle"/> Estudio IA · Propuestas para revisar <Icon name="down"/></summary>
+                {openedAI && <DailyProposals account={selectedAccount} />}
+              </details>
+            </>}
           </div>
         </main>
       </div>

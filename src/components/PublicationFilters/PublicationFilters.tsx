@@ -28,11 +28,6 @@ function PublicationFilters({ count, filtered, loading, filters, records, onChan
         <label>Ordenar por<select value={filters.sort} onChange={(event) => onChange({ ...filters, sort: event.target.value as PublicationFiltersState['sort'] })}><option value="recent">Más recientes</option><option value="views">Más visualizaciones</option><option value="engagement">Mayor engagement</option><option value="saves">Más guardados</option><option value="shares">Más compartidos</option></select></label>
       </div>
       {!loading && <PublicationMetricGrid records={filtered}/>}
-      {filtered.length > 0 && !loading && <a className="pub-jump" href="#rendimiento" onClick={event => {
-        event.preventDefault()
-        document.getElementById('rendimiento')?.focus({preventScroll:true})
-        document.getElementById('rendimiento')?.scrollIntoView()
-      }}>Rendimiento por formato y diagnóstico <Icon name="down"/></a>}
       <div hidden={!isManualOpen}><PublicationDataCollection onSave={onSave} /></div>
     </section>
   )
