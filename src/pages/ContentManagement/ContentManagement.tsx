@@ -128,7 +128,12 @@ function ContentWorkspace({ account }: { account: RadarAccount }) {
     if (next === 'scheduled') { openEdit(item); setDraft({ ...fromItem(item), status: 'scheduled' }); return }
     await mutate(() => supabase.from('editorial_content').update({ status: next, ...(next === 'pending' ? { scheduled_date: null, scheduled_time: null } : {}), updated_at: new Date().toISOString() }).eq('account_id', account.id).eq('id', item.id), 'Estado actualizado. No se ha publicado en Instagram.')
   }
-  const choose = (_item: ContentItem) => { setView('calendar'); setNotice('Elige el contenido en la biblioteca de la agenda y arrástralo a una fecha.') }
+  const [toSchedule, setToSchedule] = useState<ContentItem | null>(null)
+  const choose = (item: ContentItem) => {
+    setToSchedule(item)
+    setView('calendar')
+    setNotice('')
+  }
   const startEditing = choose
   const remove = (item: ContentItem) => { if (window.confirm(`¿Eliminar «${item.title}» de la biblioteca? El archivo de Drive no se modifica.`)) void mutate(() => supabase.from('editorial_content').delete().eq('account_id', account.id).eq('id', item.id), 'Registro eliminado.'); setDetail(null) }
   const duplicate = (item: ContentItem) => { setEditing(null); setDraft({ ...fromItem(item), title: `${item.title} (copia)`, drive_url: '', status: 'pending', scheduled_date: '', scheduled_time: '' }); setFormError('La copia no incluye el enlace de Drive para evitar duplicados.') }
@@ -145,12 +150,13 @@ function ContentWorkspace({ account }: { account: RadarAccount }) {
       <div className="aud-tabs cm-navigation" role="tablist" aria-label="Gestión de contenidos">
         {views.map(([id,label,icon,description], index) => <button type="button" key={id}
           role="tab" id={'cm-tab-' + id} aria-selected={view === id} aria-controls={'cm-panel-' + id}
-          tabIndex={view === id ? 0 : -1} onClick={() => setView(id)}
+          tabIndex={view === id ? 0 : -1} onClick={() => { setToSchedule(null); setView(id) }}
           onKeyDown={event => {
             if (!['ArrowRight','ArrowLeft','Home','End'].includes(event.key)) return
             event.preventDefault()
             const next = event.key === 'Home' ? 0 : event.key === 'End' ? views.length - 1 :
               (index + (event.key === 'ArrowRight' ? 1 : views.length - 1)) % views.length
+            setToSchedule(null)
             setView(views[next][0])
             document.getElementById('cm-tab-' + views[next][0])?.focus()
           }}>
@@ -187,7 +193,7 @@ function ContentWorkspace({ account }: { account: RadarAccount }) {
     </section>}
     </div>
     <div role="tabpanel" id="cm-panel-calendar" aria-labelledby="cm-tab-calendar" hidden={view !== 'calendar'}>
-    {view === 'calendar' && <ContentCalendar items={items} settings={settings} busy={busy} available={available} eventName={eventName} onDetail={setDetail} onSchedule={reschedule} />}
+    {view === 'calendar' && <ContentCalendar initialItem={toSchedule} items={items} settings={settings} busy={busy} available={available} eventName={eventName} onDetail={setDetail} onSchedule={reschedule} />}
     </div>
     <div role="tabpanel" id="cm-panel-events" aria-labelledby="cm-tab-events" hidden={view !== 'events'}>
     {view === 'events' && <section className="cm-panel"><div className="cm-heading"><div><p className="cm-kicker">ORGANIZA POR ORIGEN</p><h2>Eventos</h2></div><button className="cm-primary" disabled={!available || busy} onClick={() => setEventDraft({ name:'',event_date:'',location:'' })}><Icon name="plus"/> Crear evento</button></div>{!events.length ? <div className="cm-empty">Todavía no hay eventos. Crea el primero.</div> : <div className="cm-event-grid">{events.map((e) => { const related = items.filter((i) => i.event_id === e.id); return <article className="cm-event" key={e.id}><span>✳</span><h3>{e.name}</h3><p>{[e.event_date,e.location].filter(Boolean).join(' · ') || 'Sin fecha ni lugar'}</p><strong>{related.length} archivos</strong><small>{related.filter((i) => i.status === 'pending').length} pendientes · {related.filter((i) => i.status === 'scheduled').length} programados · {related.filter((i) => i.status === 'published').length} publicados</small><div><button onClick={() => { clearFilters(); setEventFilter(e.id); setView('library') }}>Ver contenidos <Icon name="arrow"/></button><button onClick={() => setEventDraft({ id:e.id,name:e.name,event_date:e.event_date || '',location:e.location })}><Icon name="edit" size={16}/> Editar</button></div></article> })}</div>}</section>}
