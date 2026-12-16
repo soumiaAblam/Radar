@@ -108,7 +108,7 @@
   background: white;
   transition: transform .18s ease;
 }
-.reading-options input:checked { background: #1559c4; }
+.reading-options label input[role="switch"]:checked { background: #1559c4; }
 .reading-options input:checked::after { transform: translateX(18px); }
 .reading-options button:first-child { color: #1559c4; background: #edf5ff; }
 .reading-options > button:first-child { display: grid; place-items: center; position: absolute; right: .75rem; top: .75rem; background: transparent; padding: .7rem; }

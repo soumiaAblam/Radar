@@ -40,7 +40,11 @@ function Sidebar() {
         <ul className="sidebar-menu">
           {navigationItems.map((item) => (
             <li key={item.label}>
-              <NavLink className={({ isActive }) => isActive ? 'sidebar-link sidebar-link--active' : 'sidebar-link'} to={item.href} aria-label={item.label} title={item.label}>
+              <NavLink onClick={event => {
+                if (event.currentTarget.matches('[aria-current="page"]') && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+                  window.scrollTo(0, 0)
+                }
+              }} className={({ isActive }) => isActive ? 'sidebar-link sidebar-link--active' : 'sidebar-link'} to={item.href} aria-label={item.label} title={item.label}>
                 <NavigationIcon name={item.icon} />
                 <span className="nav-full">{item.label}</span>
                 <span className="nav-short" aria-hidden="true">{item.icon === 'content' ? 'Contenidos' : item.label}</span>
