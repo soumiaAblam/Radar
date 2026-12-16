@@ -39,7 +39,9 @@ test('la regla usa visualizaciones reales y no inventa un tema de Instagram', ()
 })
 
 test('los temas clasificados se comparan por guardados medios', () => {
-  const result = createRadarInsights([makeRecord({ topic: 'Oratoria', saves: 12 }), makeRecord({ id: '2', topic: 'Narrativa', saves: 2 })])
+  const result = createRadarInsights([makeRecord({ topic:'Oratoria', saves:12 }), makeRecord({ id:'2', topic:'Narrativa', saves:2 }),
+    makeRecord({id:'3',topic:'Oratoria', saves:4}), makeRecord({id:'4',topic:'Narrativa', saves:8})])
+  assert.equal(result.opportunities[1].value,'8')
   assert.match(result.opportunities[1].insight, /Oratoria/)
 })
 
@@ -96,4 +98,22 @@ test('Hoy calcula el avance solo con el plan actual y presenta tendencias sin in
   assert.match(html, /FUENTE NO CONECTADA/)
   assert.match(html, /Vídeos/)
   assert.match(html, /Hashtags/)
+})
+
+test('Radar distingue datos ausentes, cero y muestras sin ganador', () => {
+  const absent = createRadarInsights([makeRecord({views:NaN, engagement:NaN, date:''})])
+  assert.equal(absent.opportunities[0].value,undefined)
+  const zero = createRadarInsights([makeRecord({views:0, engagement:0})])
+  assert.equal(zero.opportunities[0].value,'0')
+  const tied = createRadarInsights(['image','image','reel','reel'].map(format => makeRecord({format})))
+  assert.equal(tied.opportunities[0].title,'Visualizaciones')
+  const pair = createRadarInsights([makeRecord({topic:'Tema A'}),makeRecord({topic:'Tema B',saves:7})])
+  assert.equal(pair.opportunities[1].value,undefined)
+})
+test('la hora no se combina con el día y la referencia es la media', () => {
+  const result = createRadarInsights([makeRecord({time:'10:15',engagement:20}),makeRecord({time:'10:45',engagement:10}),
+    makeRecord({date:'2026-11-17',time:'11:05',engagement:4}),makeRecord({date:'2026-11-17',time:'11:30',engagement:6})])
+  assert.equal(result.opportunities[2].value,'10:00')
+  assert.doesNotMatch(result.opportunities[2].insight,/lunes/)
+  assert.match(result.experiments[2].metric,/10 %/)
 })

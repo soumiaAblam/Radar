@@ -1,6 +1,6 @@
 import './radar-overview.css'
 
-export default function RadarOverview({count}:{count:number}) {
+export default function RadarOverview({count,loading,failed,retry}:{count:number; loading:boolean; failed:boolean; retry:()=>void}) {
   const active = count >= 3
   return <section aria-label="Estado del Radar">
     <div className="summary-intro radar-intro">
@@ -21,10 +21,14 @@ export default function RadarOverview({count}:{count:number}) {
         </g>
       </svg>
     </div>
-    <div className="radar-status">
-      <strong className={active ? 'is-active' : undefined}>{active ? 'Análisis activo' : 'Recopilando datos'}</strong>
+    {loading ? <div className="radar-status" role="status">Cargando publicaciones…</div> :
+      failed ? <div className="radar-status" role="alert">
+        No se pudieron actualizar las métricas.{count > 0 && ' Se muestran los últimos datos disponibles.'}
+        <button type="button" onClick={retry}>Reintentar</button>
+      </div> : <div className="radar-status">
+      <strong className={active ? 'is-active' : undefined}>{active ? 'Historial disponible' : 'Recopilando datos'}</strong>
       <span>{count} {count === 1 ? 'publicación analizada' : 'publicaciones analizadas'}</span>
-      {!active && <span>Añade o sincroniza al menos 3 publicaciones para confirmar patrones.</span>}
-    </div>
+      {!active && <span>Añade publicaciones o sincroniza tu cuenta para comparar resultados.</span>}
+    </div>}
   </section>
 }

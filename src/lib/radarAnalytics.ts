@@ -1,4 +1,4 @@
-import { getBestTiming, getFormatComparison } from './publicationAnalytics'
+import { engagementSample, getAverageEngagement, leadingGroup } from './publicationAnalytics'
 import type { PublicationRecord } from '../types/publication'
 
 export type RadarOpportunity = {
@@ -6,6 +6,8 @@ export type RadarOpportunity = {
   insight: string
   evidence: string
   tone: 'blue' | 'pink' | 'green'
+  value?: string
+  label?: string
 }
 
 export type RadarExperiment = {
@@ -15,81 +17,87 @@ export type RadarExperiment = {
   metric: string
 }
 
-function formatLabel(format: PublicationRecord['format']) {
-  return { reel: 'reel', carousel: 'carrusel', image: 'imagen', story: 'historia' }[format]
+const formats = { reel:'Reels', carousel:'Carruseles', image:'Imágenes', story:'Historias' }
+const number = new Intl.NumberFormat('es-ES', { maximumFractionDigits:2, useGrouping:'always' })
+const day = new Intl.DateTimeFormat('es-ES', {weekday:'long'})
+function weekday(record:PublicationRecord) {
+  const date = new Date(record.date + 'T12:00:00')
+  return Number.isFinite(+date) ? day.format(date) : ''
 }
 
-function bestTopic(records: PublicationRecord[]) {
-  const topics = new Map<string, { saves: number, count: number }>()
-  records.filter((record) => record.topic && record.topic !== 'Instagram').forEach((record) => {
-    const value = topics.get(record.topic) ?? { saves: 0, count: 0 }
-    topics.set(record.topic, { saves: value.saves + record.saves, count: value.count + 1 })
-  })
-  return [...topics.entries()].sort((first, second) => (second[1].saves / second[1].count) - (first[1].saves / first[1].count))[0]?.[0]
+function sample(count:number) {
+  return count === 1 ? '1 publicación' : count + ' publicaciones'
 }
 
 export function createRadarInsights(records: PublicationRecord[]) {
-  if (!records.length) {
-    return {
-      opportunities: [
-        { title: 'Formato por descubrir', insight: 'Registra publicaciones para comparar qué formato atrae más atención.', evidence: 'Aún no hay publicaciones analizadas', tone: 'blue' },
-        { title: 'Tema por validar', insight: 'Los guardados ayudarán a detectar los temas con mayor valor percibido.', evidence: 'Aún no hay temas comparables', tone: 'pink' },
-        { title: 'Horario por aprender', insight: 'Con fecha y hora de publicación identificaremos el mejor momento para publicar.', evidence: 'Aún no hay horarios comparables', tone: 'green' },
-      ] as RadarOpportunity[],
-      experiments: [
-        { number: '01', title: 'Registra tus próximas publicaciones', description: 'Añade formato, tema y métricas para activar recomendaciones personalizadas.', metric: 'Meta: 3 publicaciones con métricas' },
-        { number: '02', title: 'Prueba dos formatos', description: 'Compara un reel y un carrusel sobre un tema similar.', metric: 'Métrica: visualizaciones y guardados' },
-        { number: '03', title: 'Publica en dos horarios', description: 'Anota la hora de cada publicación para que Radar pueda encontrar patrones.', metric: 'Métrica: engagement' },
-      ] as RadarExperiment[],
-    }
-  }
+  const viewed = records.filter(record => Number.isFinite(record.views))
+  const format = leadingGroup(viewed, record => formats[record.format], 'views')
+  const averageViews = viewed.length ? number.format(viewed.reduce((sum, record) => sum + record.views, 0) / viewed.length) : null
+  const topics = records.filter(record => record.topic?.trim() && record.topic !== 'Instagram' && Number.isFinite(record.saves))
+  const topic = leadingGroup(topics, record => record.topic.trim(), 'saves')
+  const rated = engagementSample(records)
+  const bestDay = leadingGroup(rated, weekday, 'engagement')
+  const hour = leadingGroup(rated, record => /^([01]\d|2[0-3]):/.test(record.time) ? record.time.slice(0,2) + ':00' : '', 'engagement')
+  const zone = rated.some(r => r.imported) ? rated.every(r => r.imported) ? ' UTC' : ' (Instagram en UTC y horas manuales originales)' : ''
+  const timing = hour ?? bestDay
+  const average = rated.length ? number.format(getAverageEngagement(rated)) + ' %' : null
 
-  const format = getFormatComparison(records).sort((first, second) => second.averageViews - first.averageViews)[0]
-  const topic = bestTopic(records)
-  const timing = getBestTiming(records)
-  const topPublication = [...records].sort((first, second) => second.engagement - first.engagement)[0]
   const opportunities: RadarOpportunity[] = [
     {
-      title: 'Formato con más alcance',
-      insight: format ? `Los ${formatLabel(format.format)} generan una media de ${Math.round(format.averageViews).toLocaleString('es-ES')} visualizaciones.` : 'Aún no hay formatos comparables.',
-      evidence: format ? `${format.count} publicación${format.count === 1 ? '' : 'es'} analizada${format.count === 1 ? '' : 's'}` : 'Sin datos suficientes',
-      tone: 'blue',
+      title: format ? format.label : 'Visualizaciones',
+      value: format ? number.format(format.average) : averageViews ?? undefined,
+      label: format ? 'vistas de media en este formato' : 'vistas de media general',
+      insight: format ? format.label + ' lideran con ' + number.format(format.average) + ' visualizaciones de media.'
+        : averageViews ? 'Media general de ' + averageViews + ' visualizaciones. Aún no destaca un formato.' : 'Añade visualizaciones para comparar formatos.',
+      evidence: !records.length ? 'Aún no hay publicaciones analizadas' : format ? sample(format.count) + ' de este formato'
+        : viewed.length ? sample(viewed.length) + ' con visualizaciones registradas' : 'Sin datos suficientes',
+      tone:'blue',
     },
     {
-      title: 'Contenido para guardar',
-      insight: topic ? `El tema “${topic}” obtiene más guardados por publicación.` : 'Añade temas a las publicaciones manuales para detectar contenido de valor.',
-      evidence: topic ? 'Basado en guardados medios' : 'Tema pendiente de clasificar',
-      tone: 'pink',
+      title: topic?.label ?? 'Temas y guardados',
+      value: topic ? number.format(topic.average) : undefined,
+      label: 'guardados de media',
+      insight: topic ? '«' + topic.label + '» registra la mayor media de guardados por publicación.'
+        : topics.length ? 'Temas registrados, sin un líder claro. Compara los guardados de más piezas sobre los mismos temas.'
+        : 'Clasifica por tema tus publicaciones manuales para comparar sus guardados.',
+      evidence: topic ? sample(topic.count) + ' · ' + number.format(topic.average) + ' guardados de media'
+        : topics.length ? [...new Set(topics.map(record => record.topic))].slice(0,3).join(' · ') : 'Tema pendiente de clasificar',
+      tone:'pink',
     },
     {
-      title: 'Mejor momento detectado',
-      insight: timing.day || timing.time ? `La mejor señal actual es ${timing.day ?? 'un día por confirmar'}${timing.time ? ` a las ${timing.time}` : ''}.` : 'Necesitamos fecha y hora para detectar el mejor momento.',
-      evidence: timing.day || timing.time ? 'Basado en engagement medio' : 'Horario pendiente de registrar',
-      tone: 'green',
+      title: hour ? 'Franja destacada' : bestDay ? 'Día destacado' : 'Horario por validar',
+      value: timing?.label,
+      label: hour ? 'hora de publicación' + zone : 'por engagement medio',
+      insight: hour ? 'La franja de las ' + hour.label + zone + ' tiene el mayor engagement medio.' :
+        bestDay ? 'El ' + bestDay.label + ' registra el mayor engagement medio.' : 'Compara distintas franjas con vistas e interacciones registradas.',
+      evidence: timing ? number.format(timing.average) + ' % en ' + sample(timing.count) +
+        (bestDay && hour ? '. Por separado, destaca el ' + bestDay.label + ' (' + number.format(bestDay.average) + ' %).' : '') : 'Horario pendiente de registrar',
+      tone:'green',
     },
   ]
 
-  const formatName = format ? formatLabel(format.format) : 'formato que mejor funcione'
   const experiments: RadarExperiment[] = [
     {
-      number: '01',
-      title: `Repite un ${formatName}`,
-      description: format ? `Publica un nuevo ${formatName} y conserva el enfoque que mejor alcance ha generado.` : 'Publica dos formatos distintos sobre el mismo tema para compararlos.',
-      metric: 'Métrica: visualizaciones',
+      number:'01',
+      title: format ? 'Prueba más ' + format.label.toLowerCase() : 'Compara dos formatos',
+      description: format ? 'Adapta un tema anterior al formato destacado. Compara sus vistas tras el mismo número de días.'
+        : 'Publica un reel y un carrusel sobre un mismo tema. Compara las vistas tras el mismo número de días.',
+      metric: averageViews ? 'Media general de referencia · ' + averageViews + ' vistas' : 'Mide las visualizaciones por publicación',
     },
     {
-      number: '02',
-      title: topic ? `Desarrolla “${topic}”` : 'Añade un tema a cada publicación',
-      description: topic ? 'Convierte ese tema en una pieza guardable: guía, lista o pasos prácticos.' : 'Clasificar los temas permite detectar qué contenido conviene repetir.',
-      metric: 'Métrica: guardados',
+      number:'02',
+      title: topic ? 'Desarrolla «' + topic.label + '»' : 'Prueba dos temas',
+      description: topic ? 'Convierte el tema en una guía breve. Compara sus guardados con los de otras piezas del mismo tema.'
+        : 'Prepara dos guías del mismo formato sobre temas distintos. Anota sus temas y compara los guardados.',
+      metric: topic ? 'Media del tema · ' + number.format(topic.average) + ' guardados' : 'Mide los guardados por publicación',
     },
     {
-      number: '03',
-      title: timing.time ? `Prueba las ${timing.time}` : 'Prueba un horario constante',
-      description: timing.time ? `Programa la publicación cerca de las ${timing.time} y compara el resultado con tu media.` : 'Registra la hora de las próximas publicaciones para medir el mejor momento.',
-      metric: topPublication ? `Referencia: ${topPublication.engagement.toFixed(1)} % de engagement` : 'Métrica: engagement',
+      number:'03',
+      title: hour ? 'Prueba las ' + hour.label + (zone === ' UTC' ? zone : '') : 'Compara dos horarios',
+      description: hour ? 'Publica en la franja de las ' + hour.label + zone + ' y en tu horario habitual. Mantén el formato y el tema.'
+        : 'Publica dos piezas similares en franjas distintas del mismo día de la semana. Compara su engagement.',
+      metric: average ? 'Engagement medio de referencia · ' + average : 'Mide el engagement por publicación',
     },
   ]
-
   return { opportunities, experiments }
 }
