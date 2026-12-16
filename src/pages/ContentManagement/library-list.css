@@ -1,0 +1,58 @@
+.cm .cm-list-wrap { overflow:visible; }
+.cm .cm-inventory { min-width:0; width:100%; table-layout:fixed; }
+.cm .cm-inventory th { white-space:normal; letter-spacing:0; }
+.cm-inventory thead th:first-child { width:44px; border-top-left-radius:14px; }
+.cm-inventory thead th:nth-child(3) { width:18%; }
+.cm-inventory thead th:nth-child(4) { width:166px; }
+.cm-inventory thead th:nth-child(5) { width:142px; }
+.cm-inventory thead th:last-child { width:151px; border-top-right-radius:14px; }
+.cm-inventory :is(td,th) { overflow-wrap:anywhere; }
+.cm-inventory input[type=checkbox],.cm-library-card__select input { width:18px; height:18px; accent-color:#1963d5; cursor:pointer; }
+.cm .cm-inventory .cm-list-title { max-width:100%; font-size:1rem; font-weight:700; overflow-wrap:anywhere; }
+.cm-inventory .cm-list-title:hover { color:#145aca; text-decoration:underline; }
+.cm-record-info { display:flex; gap:.8rem; align-items:center; }
+.cm-record-info > div { min-width:0; }
+.cm .cm-record-info .cm-thumb { width:68px; height:60px; display:grid; place-items:center; background:#edf4ff; color:#2361ad; }
+.cm-record-description { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:#4b6383; margin-top:.22rem; font-size:.84rem; }
+.cm-record-tags { display:flex; gap:.3rem; flex-wrap:wrap; align-items:center; }
+.cm .cm-record-tags a { display:inline-flex; align-items:center; gap:.25rem; color:#1255ae; font-size:.82rem; font-weight:650; }
+.cm-record-tags:not(:empty) { margin-top:.35rem; }
+.cm .cm-inventory select.cm-status { width:100%; font-size:.84rem; min-height:40px; padding:.45rem; }
+.cm .cm-record[data-selected] td { background:#edf5ff; }
+.cm .cm-list-actions > button { display:flex; align-items:center; gap:.28rem; font-size:.85rem; min-height:36px; }
+.cm .cm-list-actions summary { display:grid; place-items:center; min-height:36px; }
+.cm .cm-list-actions details > div { width:max-content; }
+.cm-list-actions details button:last-child { color:#ac154a; }
+.cm .cm-list-location,.cm-no-date { color:#516584; font-size:.83rem; }
+.cm .cm-library-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr)); }
+.cm .cm-library-card__actions,.cm .cm-library-card__top { flex-wrap:wrap; }
+.cm .cm-library-card__body { min-width:0; overflow-wrap:anywhere; }
+@container (max-width:900px) {
+  .cm .cm-inventory,.cm .cm-inventory tbody { display:block; min-width:0; }
+  .cm .cm-inventory thead { display:block; position:static; width:100%; height:auto; clip-path:none; overflow:visible; }
+  .cm .cm-inventory thead tr,.cm .cm-inventory .cm-list-folder { display:flex; align-items:center; margin:0; padding:0; border:0; background:#f6f9ff; }
+  .cm .cm-inventory thead th { width:auto; background:none; padding:.55rem; }
+  .cm .cm-inventory thead th:nth-child(2) { padding-left:0; }
+  .cm .cm-inventory thead th:nth-child(n+3) { display:none; }
+  .cm .cm-inventory .cm-list-folder th { flex:1; }
+  .cm .cm-inventory .cm-record { display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto; gap:.75rem; align-items:center; padding:1rem; margin:0; border:none; border-top:1px solid #dfeafb; border-radius:0; }
+  .cm .cm-inventory .cm-record td:nth-child(n) { display:block; min-width:0; padding:0; border:0; grid-column:auto; grid-row:auto; background:none; }
+  .cm .cm-inventory .cm-record td:nth-child(n)::before { content:none; }
+  .cm .cm-inventory .cm-record td:nth-child(2) { grid-column:2/4; }
+  .cm .cm-inventory .cm-record td:nth-child(3) { grid-column:2; }
+  .cm .cm-inventory .cm-record td:nth-child(4) { grid-column:4; grid-row:1; }
+  .cm .cm-inventory .cm-record td:nth-child(5)::before { content:'Fecha prevista'; display:block; font-size:.8rem; color:#465f80; }
+  .cm .cm-inventory .cm-record[data-selected] { background:#edf5ff; }
+  .cm .cm-list-pagination,.cm .cm-list-pagination > div { flex-wrap:wrap; }
+}
+@container (max-width:600px) {
+  .cm .cm-inventory .cm-record { grid-template-columns:auto minmax(0,1fr); gap:.7rem; padding:.8rem; }
+  .cm .cm-inventory .cm-record td:nth-child(n+2) { grid-column:1/-1; grid-row:auto; }
+  .cm .cm-inventory .cm-record td:nth-child(2) { grid-column:2; }
+  .cm .cm-record-info .cm-thumb { width:44px; height:48px; }
+  .cm .cm-record-info { align-items:flex-start; gap:.5rem; }
+  .cm .cm-inventory .cm-record td:nth-child(5)::before { display:inline; margin-right:.6rem; }
+  .cm .cm-list-actions summary { min-width:44px; min-height:44px; }
+  .cm .cm-list-actions > button { min-height:44px; flex:1; justify-content:center; }
+  .cm .cm-list-actions details > div { white-space:normal; width:185px; }
+}
