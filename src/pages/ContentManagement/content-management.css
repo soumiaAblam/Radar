@@ -326,10 +326,11 @@
 .cm-agenda__library .cm-drag-tip { margin:.75rem 0 0; color:#325781; font-size:.84rem; line-height:1.45; }
 .cm-agenda [data-moving] { visibility:hidden; }
 .cm-agenda__item[draggable=true] { user-select:none; -webkit-touch-callout:none; }
-.cm-agenda__item[data-ready] { background:#d9ebff; border-color:#9ac4fa; }
-.cm-agenda__item[data-ready] .cm-agenda__item-icon { color:white; background:#145aca; transform:rotate(180deg); }
+.cm-agenda { position:relative; }
+.cm-drag-guide { position:absolute; inset:0; width:100%; height:100%; border-radius:inherit; background:rgba(10,30,65,.56); pointer-events:none; z-index:1; }
+.cm-agenda__item[data-ready] { position:relative; z-index:2; background:#d9ebff; border-color:#9ac4fa; box-shadow:inset 0 0 0 2px white; }
+.cm-agenda__item[data-ready] .cm-agenda__item-icon { color:white; background:#145aca; }
 .cm-agenda .cm-day.cm-day--drop { background:#d9ebff; box-shadow:inset 0 0 0 2px #145aca; }
 @media (max-width:1100px) {
   .cm-agenda__layout { grid-template-columns:minmax(0,1fr); }
-  .cm-agenda__item[data-ready] .cm-agenda__item-icon { transform:rotate(-90deg); }
 }

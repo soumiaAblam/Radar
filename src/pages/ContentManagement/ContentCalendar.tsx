@@ -1,7 +1,7 @@
 import { useAgendaDrag } from './useAgendaDrag'
 import Icon from '../../components/Icon'
 import Modal from '../../components/Modal'
-import { useMemo, useState, type DragEvent, type FormEvent } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { dayKey, editorialWarnings, statusNames, type ContentItem, type EditorialSettings } from '../../lib/contentManagement'
 import { dayInTimeZone } from '../../lib/editorialAgenda'
 import { useRadarClock } from '../../lib/radarWorkspace'
@@ -9,6 +9,47 @@ import { useRadarClock } from '../../lib/radarWorkspace'
 type Props = { items: ContentItem[]; settings: EditorialSettings; busy: boolean; available: boolean; eventName: (id: string | null) => string; onDetail: (item: ContentItem) => void; onSchedule: (item: ContentItem, date: string, time: string) => Promise<boolean> }
 type Placement = { item: ContentItem; date: string; time: string }
 const dragType = 'application/x-radar-content-id'
+
+function DragGuide() {
+  const guide = useRef<SVGSVGElement>(null)
+  useLayoutEffect(() => {
+    const svg = guide.current!
+    const agenda = svg.closest('.cm-agenda')!
+    const card = agenda.querySelector<HTMLElement>('[data-ready]')
+    const calendar = agenda.querySelector<HTMLElement>('.cm-calendar')
+    if (!card || !calendar) return
+
+    // Position outside the scrollable library so the curve can reach the calendar.
+    const position = () => {
+      const area = svg.getBoundingClientRect()
+      const box = card.getBoundingClientRect()
+      const grid = calendar.getBoundingClientRect()
+      const stacked = grid.bottom <= box.top
+      const x = stacked ? box.right - area.left - 76 : box.left - area.left + 82
+      const below = box.bottom + 78 < Math.min(area.bottom, window.innerHeight)
+      const y = (stacked || !below ? box.top - 10 : box.bottom + 10) - area.top
+      const rise = Math.max(100, Math.min(box.top - grid.bottom + 18, box.top - 64))
+      const curve = stacked ? `M0 0 C60 -30 44 ${32-rise} 0 -${rise} l5 25 M0 -${rise} l25 -4`
+        : 'M0 0 C-35 60 -109 58 -146 6 l1 28 M-146 6 l28 5'
+      const path = svg.querySelector('path')!
+      path.setAttribute('d',curve)
+      path.setAttribute('transform','translate(' + x + ' ' + y + ') scale(1 ' + (!stacked && !below ? -1 : 1) + ')')
+    }
+    position()
+    const observer = new ResizeObserver(position)
+    observer.observe(agenda)
+    observer.observe(card)
+    observer.observe(calendar)
+    window.addEventListener('scroll',position,true)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('scroll',position,true)
+    }
+  },[])
+  return <svg ref={guide} className="cm-drag-guide" aria-hidden="true">
+    <path fill="none" stroke="white" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/>
+  </svg>
+}
 
 export default function ContentCalendar({ items, settings, busy, available, eventName, onDetail, onSchedule }: Props) {
   const clock = useRadarClock()
@@ -37,6 +78,7 @@ export default function ContentCalendar({ items, settings, busy, available, even
     else setError('No se pudo guardar la planificación. Comprueba la conexión e inténtalo de nuevo.')
   }
   return <section className="cm-panel cm-agenda" aria-labelledby="cm-agenda-title">
+    {gesture?.phase === 'ready' && available && !busy && <DragGuide key={gesture.id}/>}
     <div className="cm-heading"><div><h2 id="cm-agenda-title">Agenda de publicaciones</h2><p className="cm-agenda__month">{new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(calendarDate)}</p></div><div className="cm-toolbar"><button type="button" aria-label={mode === 'week' ? 'Semana anterior' : 'Mes anterior'} onClick={() => setCalendarDate(mode === 'week' ? new Date(calendarDate.getFullYear(), calendarDate.getMonth(), calendarDate.getDate() - 7) : new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1))}>←</button><button type="button" onClick={() => setCalendarDate(new Date(`${today}T12:00:00`))}>Hoy</button><button type="button" aria-label={mode === 'week' ? 'Semana siguiente' : 'Mes siguiente'} onClick={() => setCalendarDate(mode === 'week' ? new Date(calendarDate.getFullYear(), calendarDate.getMonth(), calendarDate.getDate() + 7) : new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1))}>→</button><button type="button" aria-pressed={mode === 'week'} onClick={() => setMode('week')}>Semana</button><button type="button" aria-pressed={mode === 'month'} onClick={() => setMode('month')}>Mes</button></div></div>
     <div className="cm-agenda__layout"><div className="cm-agenda__main"><p className="cm-agenda__intro" data-moving={gesture?.phase === 'moving' || undefined}>También puedes pulsar «Elegir fecha» para planificar sin arrastrar.</p><div className="cm-calendar"><div className="cm-calendar__days">{['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((label, index) => <span key={index}>{label}</span>)}</div><div className="cm-calendar__grid">{days.map((date) => {
       const key = dayKey(date), dayItems = items.filter((item) => item.scheduled_date === key && (item.status === 'scheduled' || item.status === 'published')).sort((a, b) => (a.scheduled_time || '').localeCompare(b.scheduled_time || ''))
@@ -53,7 +95,7 @@ export default function ContentCalendar({ items, settings, busy, available, even
           data-ready={ready || undefined} onPointerDown={event => press(event,item)}
           onDragStart={event => startDrag(event,item)}>
           <span className="cm-agenda__item-icon" aria-hidden="true">
-            <Icon name={ready ? 'arrow' : item.media_kind === 'image' ? 'post' : 'video'}/>
+            <Icon name={item.media_kind === 'image' ? 'post' : 'video'}/>
           </span>
           <div><strong>{item.title}</strong><small>{item.drive_folder_path || 'Biblioteca'}{item.scheduled_date && ' · ' + item.scheduled_date}</small></div>
           {item.status === 'published' ? <span className="cm-agenda__published">Publicado</span> :
