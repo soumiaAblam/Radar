@@ -112,3 +112,29 @@
   .aud-record__fields label:last-child:nth-child(odd) { grid-column:1/-1; }
   .aud-tabs strong { max-width:11ch; }
 }
+
+.aud-completion, .aud-checklist {
+  display: flex;
+  align-items: center;
+  gap: .65rem 1rem;
+  flex-wrap: wrap;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  color: #35547f;
+  font-size: .88rem;
+  font-weight: 600;
+}
+.aud-completion > div { display: flex; width: min(10rem, 100%); gap: 4px; }
+.aud-completion i { flex: 1; background: #d7e3f7; border-radius: 4px; height: 7px; }
+.aud-completion i[data-filled=true] { background: #1862d4; }
+.aud-completion small { color: #455f83; font-size: .85rem; font-weight: 450; }
+.aud-real .aud-net { font-size: .9rem; color: #435b80; margin: .55rem 0; }
+.aud-net strong { color: #114fae; background: #ebf3ff; border-radius: .5rem; padding: .2rem .4rem; }
+.aud-checklist { margin: 1rem 0; gap: .6rem; }
+.aud-checklist li { display: flex; align-items: center; gap: .55rem; background: #edf4ff; color: #124faa; padding: .7rem .9rem; border-radius: .75rem; overflow-wrap: anywhere; }
+.aud-checklist svg { flex-shrink: 0; }
+.aud-checklist li[data-ready=true] { color: #05634c; background: #e2f6ef; }
+.aud-checklist a { color: inherit; text-underline-offset: .2rem; }
+@media (max-width: 580px) {
+  .aud-checklist li { width: 100%; }
+}

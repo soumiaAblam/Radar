@@ -38,6 +38,7 @@ function AudienceContent() {
   const [records, setRecords] = useState<AudienceMetrics[]>(() => loadAudienceMetrics(selectedAccount.id).sort((a, b) => a.date.localeCompare(b.date)))
   const [profile, setProfile] = useState<AudienceProfile>(() => loadAudienceProfile(selectedAccount.id))
   const [posts, setPosts] = useState<AudiencePost[]>([])
+  const [revision, retry] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -68,7 +69,7 @@ function AudienceContent() {
     const onSync = (event: Event) => { if ((event as CustomEvent<{ accountId: string }>).detail?.accountId === selectedAccount.id) void load() }
     window.addEventListener('radar:sync-complete', onSync)
     return () => { active = false; window.removeEventListener('radar:sync-complete', onSync) }
-  }, [selectedAccount.id, selectedAccount.source])
+  }, [selectedAccount.id, selectedAccount.source, revision])
   const saveRecord = (metrics: AudienceMetrics) => {
     const next = [...records.filter((record) => record.date !== metrics.date), metrics].sort((a, b) => a.date.localeCompare(b.date))
     saveAudienceMetrics(selectedAccount.id, next); setRecords(next)
@@ -103,7 +104,7 @@ function AudienceContent() {
       <AudienceStrategy profile={profile} onSave={saveProfile} account={selectedAccount} latest={records.at(-1)} active={currentTab === 0}/>
     </div>
     <div id="panel-real" role="tabpanel" aria-labelledby="tab-real" hidden={currentTab !== 1}>
-      <AudienceReal account={selectedAccount} records={records} onSave={saveRecord} posts={posts} loading={loading} error={error} />
+      <AudienceReal onRetry={() => retry(value => value + 1)} account={selectedAccount} records={records} onSave={saveRecord} posts={posts} loading={loading} error={error} />
     </div>
     <div id="panel-ai" role="tabpanel" aria-labelledby="tab-ai" hidden={currentTab !== 2} tabIndex={0}>
       <AudienceAI account={selectedAccount} profile={profile} latest={records.at(-1)} posts={posts} />

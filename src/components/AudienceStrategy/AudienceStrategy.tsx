@@ -18,6 +18,7 @@ export default function AudienceStrategy({ active, profile, onSave, account, lat
   const dirty = JSON.stringify(profile) !== JSON.stringify(draft)
   const dismissRef = useDismiss<HTMLFormElement>(editing && active, () => setEditing(false))
   const filled = audienceFields.filter(({ key }) => profile[key].trim())
+  const defined = editing ? audienceFields.filter(({ key }) => draft[key].trim()).length : filled.length
   const signature = JSON.stringify({ profile, latest })
   const plan = result?.signature === signature ? result.plan : null
   const generatePlan = async () => {
@@ -43,6 +44,11 @@ export default function AudienceStrategy({ active, profile, onSave, account, lat
   return <section className="aud-card aud-target" aria-labelledby="aud-target-title">
     <div className="aud-section-head"><div><h2 id="aud-target-title">Audiencia deseada</h2></div>
       {!editing && <button className="aud-button aud-button--outline" type="button" onClick={() => { setMessage(''); setEditing(true) }}><Icon name={filled.length ? 'edit' : 'plus'}/> {dirty ? 'Continuar edición' : filled.length ? 'Editar perfil' : 'Definir perfil'}</button>}</div>
+    {(editing || filled.length > 0) && <div className="aud-completion">
+      <div aria-hidden="true">{audienceFields.map(({ key }, i) => <i key={key} data-filled={i < defined}/>)}</div>
+      <span role="status">{defined} de {audienceFields.length} campos definidos</span>
+      {editing && <small>Completa solo los que conozcas.</small>}
+    </div>}
     {editing ? <form className="aud-profile-form" ref={dismissRef} onSubmit={save}>
       {audienceFields.map(({ key, label, placeholder }) => <label key={key}>{label}<textarea rows={2} maxLength={500} placeholder={placeholder} value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} /></label>)}
       <div className="aud-form-actions"><button className="aud-button" type="submit">Guardar perfil</button><button className="aud-button aud-button--outline" type="button" onClick={() => {
