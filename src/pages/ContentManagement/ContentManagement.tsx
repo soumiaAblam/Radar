@@ -15,6 +15,7 @@ import ContentThumbnail from './ContentThumbnail'
 import ContentCalendar from './ContentCalendar'
 import DrivePanel, { type DriveSource } from './DrivePanel'
 import './content-management.css'
+import './events.css'
 import './editor.css'
 import './search.css'
 
@@ -201,7 +202,40 @@ function ContentWorkspace({ account }: { account: RadarAccount }) {
     {view === 'calendar' && <ContentCalendar initialItem={toSchedule} items={items} settings={settings} busy={busy} available={available} eventName={eventName} onDetail={setDetail} onSchedule={reschedule} />}
     </div>
     <div role="tabpanel" id="cm-panel-events" aria-labelledby="cm-tab-events" hidden={view !== 'events'}>
-    {view === 'events' && <section className="cm-panel"><div className="cm-heading"><div><p className="cm-kicker">ORGANIZA POR ORIGEN</p><h2>Eventos</h2></div><button className="cm-primary" disabled={!available || busy} onClick={() => setEventDraft({ name:'',event_date:'',location:'' })}><Icon name="plus"/> Crear evento</button></div>{!events.length ? <div className="cm-empty">Todavía no hay eventos. Crea el primero.</div> : <div className="cm-event-grid">{events.map((e) => { const related = items.filter((i) => i.event_id === e.id); return <article className="cm-event" key={e.id}><span>✳</span><h3>{e.name}</h3><p>{[e.event_date,e.location].filter(Boolean).join(' · ') || 'Sin fecha ni lugar'}</p><strong>{related.length} archivos</strong><small>{related.filter((i) => i.status === 'pending').length} pendientes · {related.filter((i) => i.status === 'scheduled').length} programados · {related.filter((i) => i.status === 'published').length} publicados</small><div><button onClick={() => { clearFilters(); setEventFilter(e.id); setView('library') }}>Ver contenidos <Icon name="arrow"/></button><button onClick={() => setEventDraft({ id:e.id,name:e.name,event_date:e.event_date || '',location:e.location })}><Icon name="edit" size={16}/> Editar</button></div></article> })}</div>}</section>}
+    {view === 'events' && <section className="cm-panel">
+      <div className="cm-heading">
+        <div><h2>Eventos</h2><p className="cm-events-help">Agrupa el material de cada jornada y revisa qué queda por publicar.</p></div>
+        <button className="cm-primary" disabled={!available || busy} onClick={() => setEventDraft({ name:'',event_date:'',location:'' })}><Icon name="plus"/> Crear evento</button>
+      </div>
+      {!events.length ? <div className="cm-empty">{loading ? 'Cargando eventos…' : 'Crea un evento y selecciónalo al editar la ficha de cada archivo.'}</div> :
+        <div className="cm-event-grid">{events.map(e => {
+          const related = items.filter(item => item.event_id === e.id)
+          const date = e.event_date ? new Date(e.event_date + 'T12:00:00') : null
+          const counts = (Object.keys(statusNames) as ContentStatus[]).map(status => ({
+            status, count:related.filter(item => item.status === status).length,
+          })).filter(row => row.count > 0)
+          return <article className="cm-event" key={e.id}>
+            <header>
+              <span className="cm-date-leaf" aria-hidden="true">{date ? <>
+                {date.toLocaleDateString('es-ES',{month:'short'})}<b>{date.getDate()}</b>
+              </> : <Icon name="calendar" size={26}/>}</span>
+              <div><h3>{e.name}</h3>
+                <p>{date ? date.toLocaleDateString('es-ES',{dateStyle:'medium'}) : 'Sin fecha'}{e.location && ' · ' + e.location}</p>
+              </div>
+            </header>
+            <strong>{related.length === 1 ? '1 archivo' : related.length + ' archivos'}</strong>
+            {counts.length ? <>
+              <div className="cm-breakdown" aria-hidden="true">{counts.map(row =>
+                <span key={row.status} data-state={row.status} style={{flex:row.count}}/>)}</div>
+              <ul>{counts.map(row => <li key={row.status} data-state={row.status}>{statusNames[row.status]} <b>{row.count}</b></li>)}</ul>
+            </> : <p>Selecciona este evento en la ficha de un contenido para vincularlo.</p>}
+            <div className="cm-event-actions">
+              <button onClick={() => { clearFilters(); setEventFilter(e.id); setView('library') }}>Ver contenidos <Icon name="arrow" size={16}/></button>
+              <button onClick={() => setEventDraft({ id:e.id,name:e.name,event_date:e.event_date || '',location:e.location })}><Icon name="edit" size={16}/> Editar</button>
+            </div>
+          </article>
+        })}</div>}
+    </section>}
     </div>
     {draft && <div className="cm-overlay">
       <Modal className="cm-modal cm-editor" title="cm-form-title" onDismiss={closeForm}>
