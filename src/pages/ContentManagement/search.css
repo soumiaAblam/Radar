@@ -1,0 +1,27 @@
+.cm .cm-heading .cm-result-count { display:block; margin-top:.15rem; }
+.cm .cm-search { display:grid; grid-template-columns:minmax(15rem,1fr) minmax(0,12rem) minmax(0,13rem) auto; align-items:end; margin:1.2rem 0; }
+.cm-query { display:flex; align-items:center; position:relative; }
+.cm-query svg { position:absolute; left:.85rem; color:#3567ae; pointer-events:none; }
+.cm-search label { min-width:0; color:#304d72; font-weight:650; font-size:.84rem; }
+.cm .cm-search :is(input,select) { width:100%; min-width:0; font-weight:450; }
+.cm .cm-query input { padding-left:2.6rem; }
+.cm .cm-search button { display:flex; align-items:center; justify-content:center; gap:.45rem; border:1px solid #c8daee; border-radius:.6rem; background:#f6f9ff; color:#1455ad; font-size:.9rem; font-weight:650; padding:.55rem .85rem; min-height:44px; }
+.cm .cm-search button:hover,.cm .cm-search [aria-expanded=true] { background:#e2eeff; border-color:#84b1ef; }
+#cm-extra:not([hidden]) { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.8rem; align-items:end; padding:1rem; border-radius:.85rem; background:#f4f8ff; grid-column:1/-1; }
+#cm-extra label { display:grid; gap:.4rem; }
+.cm-applied { grid-column:1/-1; display:flex; gap:.5rem; flex-wrap:wrap; }
+.cm .cm-applied button { min-height:34px; padding:.35rem .7rem; font-size:.84rem; border-radius:1.25rem; overflow-wrap:anywhere; }
+.cm-applied svg { flex:none; }
+.cm .cm-applied button:last-child { background:none; border:none; text-decoration:underline; text-underline-offset:.2em; }
+.cm .cm-bulk { flex-wrap:wrap; gap:.6rem; }
+.cm .cm-bulk button:last-child { color:#a51a49; }
+@container (max-width:920px) {
+  .cm .cm-search { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .cm-query { grid-column:1/-1; }
+  #cm-extra:not([hidden]) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@container (max-width:560px) {
+  .cm .cm-search { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .cm-refine { grid-column:1/-1; }
+  #cm-extra:not([hidden]) { grid-template-columns:minmax(0,1fr); }
+}
