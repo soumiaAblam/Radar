@@ -91,7 +91,7 @@ function RadarPage() {
         <Header title="Radar" />
         <main className="dashboard-content radar-page">
           <RadarOverview count={records.length} loading={loading} failed={failed} retry={() => refresh(value => value + 1)} />
-          <AiRadarDiagnosis account={selectedAccount} recordsCount={loading || failed ? 0 : records.length} />
+          <AiRadarDiagnosis key={selectedAccount.id + selectedAccount.level} account={selectedAccount} recordsCount={records.length} metricsPending={loading || failed} />
           {!loading && (!failed || records.length > 0) && <>
           <RadarOpportunities opportunities={insights.opportunities} />
           <RadarExperimentPlan experiments={insights.experiments} />

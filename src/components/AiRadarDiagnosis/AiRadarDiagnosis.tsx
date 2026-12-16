@@ -14,24 +14,24 @@ type Diagnosis = {
   experiments: Array<{ title: string, description: string, metric: string, expectedSignal: string }>
 }
 
-type Props = { account: RadarAccount, recordsCount: number }
+type Props = { account: RadarAccount, recordsCount: number; metricsPending:boolean }
 
 function formatDate(value: string | null) {
-  if (!value) return ''
-  return new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value))
+  if (!value || !Number.isFinite(Date.parse(value))) return ''
+  return new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year:'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value))
 }
 
-function AiRadarDiagnosis({ account, recordsCount }: Props) {
+function AiRadarDiagnosis({ account, recordsCount, metricsPending }: Props) {
   const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null)
   const [generatedAt, setGeneratedAt] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
 
+  const [reading, setReading] = useState(account.source === 'instagram' && account.level === 'advanced')
+  const [readFailed, setReadFailed] = useState(false)
+  const [revision, retry] = useState(0)
   useEffect(() => {
     let active = true
-    setDiagnosis(null)
-    setGeneratedAt(null)
-    setError('')
     if (account.source !== 'instagram' || account.level !== 'advanced') return () => { active = false }
 
     const loadSavedDiagnosis = async () => {
@@ -51,12 +51,14 @@ function AiRadarDiagnosis({ account, recordsCount }: Props) {
           setGeneratedAt(data.generated_at)
         }
       } catch {
-        // La generación seguirá disponible aunque aún no haya un diagnóstico guardado.
+        if (active) setReadFailed(true)
+      } finally {
+        if (active) setReading(false)
       }
     }
     void loadSavedDiagnosis()
     return () => { active = false }
-  }, [account.id, account.source])
+  }, [account.id, account.source, account.level, revision])
 
   const generate = async () => {
     setIsLoading(true)
@@ -68,8 +70,9 @@ function AiRadarDiagnosis({ account, recordsCount }: Props) {
       })
       if (invokeError) throw invokeError
       if (data?.error) throw new Error(data.error)
+      setReadFailed(false)
       setDiagnosis(data.diagnosis as Diagnosis)
-      setGeneratedAt(data.generatedAt ?? new Date().toISOString())
+      setGeneratedAt(data.generatedAt ?? null)
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'No se ha podido generar el análisis.')
     } finally {
@@ -98,18 +101,33 @@ function AiRadarDiagnosis({ account, recordsCount }: Props) {
   return (
     <section className="ai-radar" aria-labelledby="ai-radar-title">
       <header className="ai-radar__header">
-        <div><p className="section-kicker">AGENTE IA · BETA</p><h2 id="ai-radar-title">Tu lectura estratégica personalizada</h2><p>Gemini interpreta las métricas sincronizadas de @{account.handle} y propone próximas acciones. El análisis se guarda para evitar llamadas innecesarias.</p></div>
-        <button type="button" className="ai-radar__button" onClick={() => void generate()} disabled={isLoading || recordsCount === 0}>
-          {isLoading ? 'Analizando datos…' : diagnosis ? 'Actualizar análisis' : 'Generar análisis con IA'}
+        <div>
+          <h2 id="ai-radar-title">Tu lectura estratégica personalizada</h2>
+          <p>Gemini analiza las publicaciones sincronizadas de @{account.handle} y propone acciones para tu cuenta.</p>
+        </div>
+        <button type="button" className="ai-radar__button" onClick={() => void generate()} disabled={isLoading || reading || metricsPending || recordsCount === 0}>
+          {isLoading ? 'Analizando datos…' : diagnosis ? 'Actualizar análisis con IA' : 'Generar análisis con IA'}
         </button>
       </header>
 
-      {recordsCount === 0 && <p className="ai-radar__notice">Sincroniza publicaciones antes de pedir el análisis.</p>}
+      {reading && <p className="ai-radar__notice" role="status">Consultando el último análisis…</p>}
+      {readFailed && <p className="ai-radar__error" role="alert">No se pudo consultar el análisis guardado. <button disabled={isLoading} onClick={() => {
+        setReading(true)
+        setReadFailed(false)
+        retry(n => n + 1)
+      }}>Reintentar</button></p>}
+      {isLoading && <p role="status" className="ai-radar__notice">Analizando las métricas de tu cuenta…</p>}
+      {diagnosis && <div className="radar-snapshot" role="status">
+        <strong data-quality={diagnosis.dataQuality}>{diagnosis.dataQuality === 'ready' ? 'Datos listos' : diagnosis.dataQuality === 'limited' ? 'Muestra limitada' : 'Datos insuficientes'}</strong>
+        <span>Último análisis{formatDate(generatedAt) ? ' · ' + formatDate(generatedAt) : ' · Fecha no disponible'}</span>
+        <small>Al sincronizar, las señales cambian. La lectura de IA se actualiza cuando la solicitas.</small>
+      </div>}
+      {!metricsPending && recordsCount === 0 && <p className="ai-radar__notice">Sincroniza publicaciones antes de pedir el análisis.</p>}
       {error && <p className="ai-radar__error" role="alert">{error}</p>}
 
       {diagnosis ? (
         <div className="ai-radar__result">
-          <RadarFlipCard title="Resumen del análisis" illustration="analysis"><span>{diagnosis.dataQuality === 'ready' ? 'Datos listos' : diagnosis.dataQuality === 'limited' ? 'Muestra limitada' : 'Datos insuficientes'}</span><span>{diagnosis.executiveSummary}</span><span className="radar-flip__evidence">{diagnosis.dataNote}</span>{generatedAt && <span className="radar-flip__evidence">Último análisis: {formatDate(generatedAt)}</span>}</RadarFlipCard>
+          <RadarFlipCard title="Resumen del análisis" illustration="analysis"><span>{diagnosis.executiveSummary}</span><span className="radar-flip__evidence">{diagnosis.dataNote}</span></RadarFlipCard>
           <RadarFlipCard title={diagnosis.keyFinding.title}><span>{diagnosis.keyFinding.finding}</span><span className="radar-flip__evidence">{diagnosis.keyFinding.evidence}</span></RadarFlipCard>
           <div className="ai-radar__columns">
             <div><h3>Oportunidades</h3><div className="ai-radar__flip-list">{diagnosis.opportunities.map((item) => <RadarFlipCard key={`${item.title}-${item.evidence}`} title={item.title}><span>Prioridad {item.priority}</span><span>{item.insight}</span><span className="radar-flip__evidence">{item.evidence}</span></RadarFlipCard>)}</div></div>
@@ -117,7 +135,7 @@ function AiRadarDiagnosis({ account, recordsCount }: Props) {
           </div>
           {diagnosis.alerts.length > 0 && <div className="ai-radar__alerts">{diagnosis.alerts.map((alert) => <RadarFlipCard key={`${alert.title}-${alert.detail}`} title={alert.title} illustration="alert" tone={alert.severity === 'attention' ? 'pink' : undefined}><span>{alert.detail}</span></RadarFlipCard>)}</div>}
         </div>
-      ) : !isLoading && recordsCount > 0 && <p className="ai-radar__empty">Genera el primer análisis cuando quieras. Se basará únicamente en las publicaciones y métricas ya sincronizadas.</p>}
+      ) : !metricsPending && !reading && !readFailed && !isLoading && recordsCount > 0 && <p className="ai-radar__empty">Todavía no hay una lectura guardada. Puedes consultar las señales y pruebas sin generar un análisis.</p>}
     </section>
   )
 }

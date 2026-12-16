@@ -13,3 +13,13 @@
   .ai-radar__header,.ai-radar--setup { flex-direction:column; align-items:stretch; }
   .ai-radar__badge { width:fit-content; }
 }
+
+.radar-snapshot { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1rem; margin-top:1rem; color:#40597a; font-size:.88rem; }
+.radar-snapshot strong { background:#ffefd6; color:#815108; padding:.32rem .65rem; border-radius:1rem; font-size:.82rem; }
+.radar-snapshot strong[data-quality=ready] { background:#ddf6ee; color:#056449; }
+.radar-snapshot strong[data-quality=insufficient] { background:#ffe5f1; color:#9d114d; }
+.radar-snapshot small { font-size:.84rem; }
+.radar-page .ai-radar__error { font-size:.92rem; color:#9d114d; }
+.radar-page :is(.radar-status,.ai-radar__error) button { background:none; color:#1455ad; font:inherit; font-weight:700; border:0; cursor:pointer; text-decoration:underline; padding:.5rem; }
+.ai-radar__button:not(:disabled):hover { background:#95074d; }
+.ai-radar__button:disabled { cursor:default; }
