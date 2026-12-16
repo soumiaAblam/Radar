@@ -78,7 +78,7 @@ function RadarPage() {
       <div className="dashboard-shell">
         <Header title="Radar" />
         <main className="dashboard-content radar-page">
-          <RadarOverview account={selectedAccount} records={records} />
+          <RadarOverview count={records.length} />
           <AiRadarDiagnosis account={selectedAccount} recordsCount={records.length} />
           <RadarOpportunities opportunities={insights.opportunities} />
           <RadarExperimentPlan experiments={insights.experiments} />

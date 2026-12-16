@@ -1,27 +1,30 @@
-import type { RadarAccount } from '../../context/AccountContext'
-import type { PublicationRecord } from '../../types/publication'
 import './radar-overview.css'
 
-type RadarOverviewProps = { account: RadarAccount, records: PublicationRecord[] }
-
-function RadarOverview({ account, records }: RadarOverviewProps) {
-  const hasEnoughData = records.length >= 3
-
-  return (
-    <section className="radar-overview" aria-label="Estado del Radar">
-      <div className="radar-overview__visual" aria-hidden="true"><span className="radar-overview__orbit radar-overview__orbit--outer" /><span className="radar-overview__orbit radar-overview__orbit--middle" /><span className="radar-overview__orbit radar-overview__orbit--inner" /><span className="radar-overview__sweep" /><span className="radar-overview__dot radar-overview__dot--one" /><span className="radar-overview__dot radar-overview__dot--two" /><span className="radar-overview__dot radar-overview__dot--three" /></div>
-      <div className="radar-overview__copy">
-        <p className="section-kicker">RADAR ESTRATÉGICO</p>
-        <h1>Detecta qué probar a continuación.</h1>
-        <p>Convertimos las señales de @{account.handle} en decisiones concretas para la próxima semana.</p>
-      </div>
-      <aside className="radar-overview__live" aria-label="Estado del análisis">
-        <span className="radar-overview__live-label"><span aria-hidden="true" />{hasEnoughData ? 'Análisis activo' : 'Recopilando datos'}</span>
-        <strong>{records.length} publicación{records.length === 1 ? '' : 'es'} analizada{records.length === 1 ? '' : 's'}</strong>
-        <p>{hasEnoughData ? 'Las oportunidades se actualizan con los datos de esta cuenta.' : 'Añade o sincroniza al menos 3 publicaciones para confirmar patrones.'}</p>
-      </aside>
-    </section>
-  )
+export default function RadarOverview({count}:{count:number}) {
+  const active = count >= 3
+  return <section aria-label="Estado del Radar">
+    <div className="summary-intro radar-intro">
+      <h1>Detecta qué probar <em>a continuación.</em></h1>
+      <svg viewBox="0 0 200 70" fill="none" aria-hidden="true">
+        <path d="M4 49Q30 8 68 31T144 32T196 19" stroke="#88acd9" strokeDasharray="3 5"/>
+        <g transform="translate(113 35)">
+          <circle r="31" fill="#e1efff" stroke="#4483de" strokeWidth="1.8"/>
+          <circle r="21" stroke="#84ace8"/>
+          <circle r="11" stroke="#84ace8"/>
+          <g className="radar-intro__sweep">
+            <path d="M0 0V-30A30 30 0 0 1 26-15Z" fill="#94c2ff"/>
+            <path d="M0 0 26-15" stroke="#145aca" strokeWidth="2.5" strokeLinecap="round"/>
+          </g>
+          <circle r="3" fill="#145aca"/>
+          <circle cx="-16" cy="-10" r="4" fill="#df3980"/>
+          <circle cx="10" cy="14" r="4" fill="#078565"/>
+        </g>
+      </svg>
+    </div>
+    <div className="radar-status">
+      <strong className={active ? 'is-active' : undefined}>{active ? 'Análisis activo' : 'Recopilando datos'}</strong>
+      <span>{count} {count === 1 ? 'publicación analizada' : 'publicaciones analizadas'}</span>
+      {!active && <span>Añade o sincroniza al menos 3 publicaciones para confirmar patrones.</span>}
+    </div>
+  </section>
 }
-
-export default RadarOverview
