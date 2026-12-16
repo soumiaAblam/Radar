@@ -126,3 +126,34 @@ html[data-preferences~="focus"] body :focus-visible { outline: 4px solid #134fbd
   .reading-options input { appearance: auto; }
   .reading-options input::after { display: none; }
 }
+
+.sidebar-top { display: none; }
+@media (min-width: 781px) {
+  .sidebar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .45rem;
+    margin: 0 .15rem 1.35rem;
+    padding: .5rem .35rem 1.1rem .85rem;
+    border-bottom: 1px solid #d5e3ff26;
+  }
+  .sidebar-top .sidebar-brand { margin: 0; padding: 0; border: 0; }
+  .sidebar-toggle {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    background: #8ebcff14;
+    border: 1px solid #8ebcff38;
+    border-radius: .75rem;
+    color: #c5dcff;
+  }
+  .sidebar-toggle:hover { background: #3668ae80; border-color: #8ebcff80; color: white; }
+  [data-preferences~="compact"] .sidebar-top {
+    flex-direction: column-reverse;
+    padding: .5rem 0 .7rem;
+    margin-bottom: .85rem;
+  }
+}

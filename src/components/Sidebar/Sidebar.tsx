@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { DisplayContext } from '../../context/DisplayContext'
 import Icon from '../Icon'
 import './sidebar.css'
 import { Link, NavLink } from 'react-router-dom'
@@ -21,6 +23,8 @@ function NavigationIcon({ name }: { name: NavigationIconName }) {
 }
 
 function Sidebar() {
+  const { compact, toggleCompact, openSettings } = useContext(DisplayContext)
+  const label = compact ? 'Expandir menú' : 'Compactar menú'
   return (
     <aside className="sidebar" aria-label="Navegación principal">
       <button className="skip-main" onClick={() => {
@@ -31,12 +35,22 @@ function Sidebar() {
           window.scrollTo(0, 0)
         }
       }}>Saltar al contenido</button>
-      <Link className="sidebar-brand" to="/Dashboard" aria-label="Retorika Radar, ir al inicio">
-        <strong>RETORIKA</strong>
-        <span>RADAR</span>
-      </Link>
+      <div className="sidebar-top">
+        <Link className="sidebar-brand" to="/Dashboard" aria-label="Retorika Radar, ir al inicio">
+          <strong>RETORIKA</strong>
+          <span>RADAR</span>
+        </Link>
+        <button type="button" className="sidebar-toggle" onClick={toggleCompact}
+          aria-expanded={!compact} aria-controls="primary-nav" aria-label={label} title={label}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="2.5" y="3.5" width="19" height="17" rx="3"/>
+            <path d="M9 4v16"/>
+            <path d={compact ? 'm14 9 3 3-3 3' : 'm17 9-3 3 3 3'}/>
+          </svg>
+        </button>
+      </div>
 
-      <nav>
+      <nav id="primary-nav">
         <ul className="sidebar-menu">
           {navigationItems.map((item) => (
             <li key={item.label}>
@@ -55,7 +69,7 @@ function Sidebar() {
       </nav>
 
       <div className="sidebar-settings-wrap">
-        <button type="button" className="sidebar-settings" aria-label="Ajustes" title="Ajustes" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event('radar:preferences'))}>
+        <button type="button" className="sidebar-settings" aria-label="Ajustes" title="Ajustes" aria-haspopup="dialog" onClick={openSettings}>
           <Icon name="settings" /><span>Ajustes</span>
         </button>
       </div>

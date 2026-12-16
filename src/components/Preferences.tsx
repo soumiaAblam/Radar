@@ -1,4 +1,5 @@
-import { useLayoutEffect, useState } from 'react'
+import { DisplayContext } from '../context/DisplayContext'
+import { useLayoutEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import Modal from './Modal'
 import Icon from './Icon'
@@ -18,7 +19,7 @@ function readPreferences() {
   return []
 }
 
-export function Preferences() {
+export function Preferences({ children }: { children: ReactNode }) {
   const [values, setValues] = useState<string[]>(readPreferences)
   const [open, setOpen] = useState(false)
   const [temporary, setTemporary] = useState(false)
@@ -27,11 +28,9 @@ export function Preferences() {
     document.documentElement.dataset.preferences = values.join(' ')
   }, [values])
 
-  useLayoutEffect(() => {
-    const show = () => setOpen(true)
-    window.addEventListener('radar:preferences', show)
-    return () => window.removeEventListener('radar:preferences', show)
-  }, [])
+  function toggle(name: string) {
+    apply(values.includes(name) ? values.filter(value => value !== name) : [...values, name])
+  }
 
   function apply(next: string[]) {
     setValues(next)
@@ -39,7 +38,13 @@ export function Preferences() {
     catch { setTemporary(true) }
   }
 
-  return open && createPortal(<div className="profile-edit-modal">
+  return <DisplayContext.Provider value={{
+    compact: values.includes('compact'),
+    toggleCompact: () => toggle('compact'),
+    openSettings: () => setOpen(true),
+  }}>
+    {children}
+    {open && createPortal(<div className="profile-edit-modal">
     <Modal className="reading-options" title="preferences-title" onDismiss={() => setOpen(false)}>
       <button aria-label="Cerrar ajustes" onClick={() => setOpen(false)}><Icon name="close"/></button>
       <h2 id="preferences-title">Ajustes de visualización</h2>
@@ -47,12 +52,13 @@ export function Preferences() {
       {options.map(([name, label, description]) => <label key={name}>
         <span><strong>{label}</strong>{description}</span>
         <input type="checkbox" role="switch" aria-label={label} checked={values.includes(name)}
-          onChange={event => apply(event.target.checked ? [...values, name] : values.filter(value => value !== name))}/>
+          onChange={() => toggle(name)}/>
       </label>)}
       <footer>
         <button disabled={!values.length} onClick={() => apply([])}>Restablecer</button>
         <button onClick={() => setOpen(false)}>Listo</button>
       </footer>
     </Modal>
-  </div>, document.body)
+  </div>, document.body)}
+  </DisplayContext.Provider>
 }

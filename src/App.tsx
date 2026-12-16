@@ -48,5 +48,5 @@ function AccountRoutes() {
 }
 
 export default function App() {
-  return <AccountProvider><Preferences /><AccountRoutes /></AccountProvider>
+  return <AccountProvider><Preferences><AccountRoutes /></Preferences></AccountProvider>
 }

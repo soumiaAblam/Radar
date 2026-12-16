@@ -2,7 +2,8 @@ import Icon from '../Icon'
 import Modal from '../Modal'
 import { useDismiss } from '../../lib/useDismiss'
 import type { RadarAccount } from '../../context/AccountContext'
-import { useEffect, useState, type FormEvent } from 'react'
+import { DisplayContext } from '../../context/DisplayContext'
+import { useContext, useEffect, useState, type FormEvent } from 'react'
 import './header.css'
 import { ensureDemoSession, supabase } from '../../lib/supabase'
 import { useAccount } from '../../context/AccountContext'
@@ -33,6 +34,7 @@ async function readableFunctionError(error: unknown, fallback: string) {
 }
 
 function Header({ title }: HeaderProps) {
+  const { openSettings } = useContext(DisplayContext)
   const [openPanel, setOpenPanel] = useState<OpenPanel>(null)
   const closePanel = () => setOpenPanel(null)
   const profileRef = useDismiss<HTMLDivElement>(openPanel === 'profile', closePanel)
@@ -241,7 +243,7 @@ function Header({ title }: HeaderProps) {
                 <button type="button" aria-haspopup="dialog" onClick={() => {
                   closePanel()
                   profileRef.current?.querySelector('button')?.focus()
-                  window.dispatchEvent(new Event('radar:preferences'))
+                  openSettings()
                 }}>Ajustes de visualización</button>
                 <button type="button" className="profile-panel__logout" onClick={signOut}>Cerrar sesión</button>
               </div>
