@@ -62,3 +62,12 @@
 @media(max-width:900px){.brand-panel{display:block;padding:1.25rem 1.5rem}.brand-panel__content{min-height:0;max-width:32rem;margin:auto}.brand-panel .brand{font-size:.82rem}.brand-panel h1{font-size:clamp(1.5rem,5vw,2rem);max-width:24ch;margin:1rem 0 0}.brand-panel__copy p,.brand-panel__footer,.mobile-brand{display:none}.welcome-visual{margin:.5rem auto 0;max-width:21rem}.welcome-visual span{padding:.5rem}.access-panel{min-height:0;display:grid;padding:1rem}.access-form{margin-top:1.3rem}.access-panel h2{font-size:1.65rem}}
 
 @media (max-width:900px){.login-page{grid-template-rows:auto 1fr}.access-panel{align-content:start;padding-top:clamp(1.6rem,6vh,4rem)}.brand-panel h1 {text-wrap:balance}}
+
+.access-form input[aria-invalid=true] { border-color: #b82051; box-shadow: 0 0 0 3px #d3125712; }
+.access-form .caps-notice { display: flex; align-items: center; gap: .45rem; font-size: .86rem; font-weight: 600; color: #825110; }
+.access-form .password-toggle { min-height: 44px; }
+.access-form .primary-button:disabled { display: flex; justify-content: center; align-items: center; gap: .65rem; cursor: progress; }
+.access-form .aud-spinner { border-color: #ffffff70; border-top-color: white; }
+@media (max-width: 780px) {
+  .access-form input { font-size: 1rem; }
+}

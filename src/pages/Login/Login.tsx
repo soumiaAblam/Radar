@@ -13,13 +13,22 @@ function LoginPage() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [message, setMessage] = useState('')
+  const [caps, setCaps] = useState(false)
+  const [missing, setMissing] = useState('')
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
-    if (!password || email.trim().toLowerCase() !== demoEmail) return setMessage(invalid)
+    const field = !email.trim() || !event.currentTarget.querySelector<HTMLInputElement>('#email')?.validity.valid
+      ? 'email' : !password ? 'password' : ''
+    if (field) {
+      setMissing(field)
+      document.getElementById(field)?.focus()
+      return setMessage(invalid)
+    }
+    if (email.trim().toLowerCase() !== demoEmail) return setMessage(invalid)
     setBusy(true)
     setMessage('')
     try {
@@ -67,18 +76,24 @@ function LoginPage() {
 
           {/* El envío del formulario ejecuta handleSubmit y valida el acceso. */}
 
-          <form id="access-form" className="access-form" onSubmit={handleSubmit} noValidate>
+          <form id="access-form" className="access-form" onSubmit={handleSubmit} noValidate aria-busy={busy}
+            onChange={() => { setMessage(''); setMissing('') }}>
             <label htmlFor="email">Correo profesional</label>
-            <input id="email" type="email" autoComplete="email" placeholder="tu@empresa.com" value={email} onChange={(event) => setEmail(event.target.value)} />
+            <input id="email" type="email" inputMode="email" required autoCapitalize="none" spellCheck={false}
+              readOnly={busy} aria-invalid={missing === 'email'} aria-describedby={message ? 'access-error' : undefined} autoComplete="email" placeholder="tu@empresa.com" value={email} onChange={(event) => setEmail(event.target.value)} />
             <div className="label-row">
               <label htmlFor="password">Contraseña</label>
             </div>
             <div className="password-field">
-              <input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Introduce tu contraseña" value={password} onChange={(event) => setPassword(event.target.value)} />
+              <input id="password" required readOnly={busy} aria-invalid={missing === 'password'} aria-describedby={message ? 'access-error' : undefined}
+                onKeyDown={event => setCaps(event.getModifierState('CapsLock'))}
+                onKeyUp={event => setCaps(event.getModifierState('CapsLock'))}
+                onBlur={() => setCaps(false)} type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Introduce tu contraseña" value={password} onChange={(event) => setPassword(event.target.value)} />
               <button type="button" className="password-toggle" onClick={() => setShowPassword((currentValue) => !currentValue)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>{showPassword ? 'Ocultar' : 'Mostrar'}</button>
             </div>
-            <button className="primary-button" type="submit" disabled={busy}>{busy ? 'Entrando…' : 'Entrar en Radar'}</button>
-            {message && <p className="form-message" role="alert">{message}</p>}
+            {caps && <span className="caps-notice" role="status"><Icon name="alert" size={16}/>Bloq Mayús activado</span>}
+            <button className="primary-button" type="submit" disabled={busy}>{busy && <span className="aud-spinner" aria-hidden="true"/>}{busy ? 'Entrando…' : 'Entrar en Radar'}</button>
+            {message && <p id="access-error" className="form-message" role="alert">{message}</p>}
           </form>
         </div>
       </section>
