@@ -1,3 +1,23 @@
 .radar-experiment-plan__list { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; }.radar-experiment-plan__list li { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding: .75rem; border: 1px solid #e6edf7; border-radius: .65rem; background: #fbfdff; }.radar-experiment-plan__list li > span { display: grid; width: 2rem; height: 2rem; place-items: center; color: #156fe7; border-radius: 50%; background: #e8f3ff; font-size: .7rem; font-weight: 900; }.radar-experiment-plan__list h3 { margin: 0; color: #24395f; font-size: .82rem; }.radar-experiment-plan__list p { margin: .2rem 0 0; color: #7180a0; font-size: .7rem; line-height: 1.35; }.radar-experiment-plan__list strong { max-width: 155px; color: #087a4c; font-size: .68rem; text-align: right; } @media (max-width: 650px) { .radar-experiment-plan__list li { grid-template-columns: 2.2rem minmax(0, 1fr); }.radar-experiment-plan__list strong { grid-column: 2; max-width: none; text-align: left; } }
 .radar-experiment-plan__cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.75rem; }
 @media (max-width:820px) { .radar-experiment-plan__cards { grid-template-columns:1fr; } }
+
+.radar-option { display:grid; grid-template-rows:1fr auto; grid-template-columns:minmax(0,1fr); gap:.7rem; }
+.radar-option > button[aria-pressed],.radar-trial-actions :is(a,button) {
+  display:inline-flex; align-items:center; justify-content:center; gap:.45rem; min-height:44px;
+  padding:.6rem .9rem; font:inherit; font-size:.92rem; font-weight:650; color:#1554aa;
+  border-radius:.7rem; border:1px solid #c9dbf4; background:white; cursor:pointer; text-decoration:none;
+}
+.radar-option > button[aria-pressed]:hover,.radar-trial-actions button:hover { background:#edf5ff; }
+.radar-option > button[aria-pressed=true],.radar-trial-actions a { background:#145aca; color:white; border-color:#145aca; }
+.radar-option > button[aria-pressed=true]:hover,.radar-trial-actions a:hover { background:#114ba5; }
+.radar-trial { margin-top:1.2rem; background:linear-gradient(115deg,#edf5ff,#e6f8f2); border-radius:1rem; padding:1.3rem; display:grid; gap:.8rem; color:#15325d; overflow-wrap:anywhere; }
+.radar-trial h3 { margin:0; font-size:1.2rem; letter-spacing:-.025em; }
+.radar-trial p { margin:.5rem 0; line-height:1.5; }
+.radar-trial strong { color:#056648; }
+.radar-trial-actions { display:flex; flex-wrap:wrap; gap:.65rem; }
+.radar-trial-actions button:last-child { background:none; border:none; }
+.radar-trial small { color:#425979; line-height:1.45; }
+@container (max-width:520px) { .radar-trial-actions > * { width:100%; } }
+
+.radar-trial:focus-visible { outline:3px solid #145aca; outline-offset:3px; }
