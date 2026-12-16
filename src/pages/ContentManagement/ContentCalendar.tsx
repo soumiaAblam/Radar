@@ -86,7 +86,13 @@ export default function ContentCalendar({ items, settings, busy, available, even
     })}</div></div></div>
     <aside className="cm-agenda__library" aria-label="Contenidos de la biblioteca"><div className="cm-agenda__library-head"><h3>Biblioteca de contenidos</h3><span>{entries.length} contenidos</span></div><label htmlFor="cm-agenda-search">Buscar contenido</label><input id="cm-agenda-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Título o carpeta" />
       {available && !busy && entries.some(item => item.status !== 'published') &&
-        <p className="cm-drag-tip" data-moving={gesture?.phase === 'moving' || undefined}>Mantén pulsado el contenido y arrástralo al calendario.</p>}
+        <p className="cm-drag-tip" data-moving={gesture?.phase === 'moving' || undefined}>
+          <svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 11a6 6 0 1 1 10 0"/>
+            <path d="M8 16V8a2 2 0 0 1 4 0v5a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v2c0 3-1 5-3 8H11l-7-8a2 2 0 0 1 3-3l1 1Z"/>
+          </svg>
+          <span><strong>Mantén pulsado</strong> el contenido y <strong>arrástralo al calendario.</strong></span>
+        </p>}
       <div className="cm-agenda__list" tabIndex={0}>
       {entries.length ? entries.map(item => {
         const draggable = available && !busy && item.status !== 'published'

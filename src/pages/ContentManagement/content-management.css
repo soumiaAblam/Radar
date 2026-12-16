@@ -323,7 +323,21 @@
   .cm-intro h1 { font-size:1.15rem; }
   .cm-navigation strong { max-width:13ch; }
 }
-.cm-agenda__library .cm-drag-tip { margin:.75rem 0 0; color:#325781; font-size:.84rem; line-height:1.45; }
+.cm-agenda__library .cm-drag-tip {
+  display:flex;
+  align-items:center;
+  gap:.65rem;
+  margin:.8rem 0 0;
+  padding:.75rem;
+  border-radius:.7rem;
+  background:#e0edff;
+  color:#183961;
+  font-size:.94rem;
+  line-height:1.4;
+  text-wrap:balance;
+}
+.cm-drag-tip svg { flex:none; color:#145aca; }
+.cm-drag-tip strong { color:#104fa9; font-weight:750; }
 .cm-agenda [data-moving] { visibility:hidden; }
 .cm-agenda__item[draggable=true] { user-select:none; -webkit-touch-callout:none; }
 .cm-agenda { position:relative; }
