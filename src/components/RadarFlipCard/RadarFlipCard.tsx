@@ -5,7 +5,7 @@ import { useContext, useState, type ReactNode } from 'react'
 import './radar-flip-card.css'
 
 type Illustration = 'format' | 'topic' | 'time' | 'analysis' | 'experiment' | 'alert' | 'signal' | 'interaction' | 'reach'
-type Props = { title: string; children: ReactNode; tone?: string; illustration?: Illustration }
+type Props = { value?:string; label?:string; title: string; children: ReactNode; tone?: string; illustration?: Illustration }
 
 function illustrationFor(title: string): Illustration {
   const text = title.toLocaleLowerCase('es')
@@ -43,7 +43,7 @@ function CardIllustration({ kind }: { kind: Illustration }) {
   </svg></span>
 }
 
-export default function RadarFlipCard({ title, children, tone, illustration }: Props) {
+export default function RadarFlipCard({ title, children, tone, illustration, value, label }: Props) {
   const reading = useContext(ReadingMode)
   const [hovered, setHovered] = useState(false)
   const [pinned, setPinned] = useState(false)
@@ -58,7 +58,9 @@ export default function RadarFlipCard({ title, children, tone, illustration }: P
   </article>
   return <button data-kind={kind} ref={panel} type="button" className={`radar-flip ${tone ? `radar-flip--${tone}` : ''} ${open ? 'is-open' : ''}`} aria-expanded={open} onPointerEnter={(event) => { if (event.pointerType === 'mouse') setHovered(true) }} onPointerLeave={(event) => { if (event.pointerType === 'mouse') setHovered(false) }} onClick={() => { if (pinned) setHovered(false); setPinned(!pinned) }}>
     <span className="radar-flip__inner">
-      <span className="radar-flip__face radar-flip__front" aria-hidden={open}><span className="radar-flip__accent" /><span className="radar-flip__heading"><span className="radar-flip__title">{title}</span><CardIllustration kind={kind} /></span><span className="radar-flip__hint">Ver información <span aria-hidden="true"><Icon name="arrow"/></span></span></span>
+      <span className="radar-flip__face radar-flip__front" aria-hidden={open}><span className="radar-flip__accent" /><span className="radar-flip__heading"><span className="radar-flip__title">{title}</span><CardIllustration kind={kind} /></span>
+        {value && <span className="radar-measure"><b>{value}</b>{label}</span>}
+        <span className="radar-flip__hint">Ver información <span aria-hidden="true"><Icon name="arrow"/></span></span></span>
       <span className="radar-flip__face radar-flip__back" aria-hidden={!open}><span className="radar-flip__back-title">{title}</span><span className="radar-flip__content">{children}</span><span className="radar-flip__hint">{pinned ? 'Pulsa para cerrar' : 'Pulsa para fijar'}</span></span>
     </span>
   </button>
