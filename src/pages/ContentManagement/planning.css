@@ -25,3 +25,9 @@
 .cm-agenda-index button { width:100%; display:flex; flex-wrap:wrap; align-items:center; gap:.45rem 1rem; text-align:left; border:none; border-top:1px solid #e1e9f4; padding:.75rem .4rem; background:transparent; color:#415b7a; font-size:.84rem; }
 .cm-agenda-index button:hover { background:#f4f8ff; }
 .cm-agenda-index strong { color:#143460; overflow-wrap:anywhere; flex:1 1 11rem; font-size:.94rem; }
+
+.cm-agenda .cm-day .cm-day-count { display:none; }
+@container (max-width:640px) {
+  .cm-agenda .cm-day > button[data-status] { display:none; }
+  .cm-agenda .cm-day .cm-day-count { display:block; text-align:center; font-size:.86rem; font-weight:750; color:#1455ad; background:#deedff; }
+}

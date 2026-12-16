@@ -58,6 +58,7 @@ export default function ContentCalendar({ initialItem, items, settings, busy, av
   const [calendarDate, setCalendarDate] = useState(() => new Date(`${today}T12:00:00`))
   const [mode, setMode] = useState<'month' | 'week'>('month')
   const [search, setSearch] = useState('')
+  const [dayDetail,setDayDetail] = useState('')
   const [pendingOnly, setPendingOnly] = useState(false)
   const [placement, setPlacement] = useState<Placement | null>(() =>
     initialItem && available && initialItem.status !== 'published'
@@ -67,6 +68,8 @@ export default function ContentCalendar({ initialItem, items, settings, busy, av
   const start = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), mode === 'month' ? 1 : calendarDate.getDate())
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
   const days = Array.from({ length: mode === 'month' ? 42 : 7 }, (_, index) => { const date = new Date(start); date.setDate(date.getDate() + index); return date })
+  const itemsOn = (key:string) => items.filter(item => item.scheduled_date === key &&
+    (item.status === 'scheduled' || item.status === 'published')).sort((a,b) => (a.scheduled_time || '').localeCompare(b.scheduled_time || ''))
   const scheduled = items.filter(item => item.scheduled_date &&
     (item.status === 'scheduled' || item.status === 'published') &&
     (mode === 'week' ? item.scheduled_date >= dayKey(days[0]) && item.scheduled_date <= dayKey(days[6])
@@ -94,8 +97,10 @@ export default function ContentCalendar({ initialItem, items, settings, busy, av
     {gesture?.phase === 'ready' && available && !busy && <DragGuide key={gesture.id}/>}
     <div className="cm-heading"><div><h2 id="cm-agenda-title">Agenda de publicaciones</h2><p className="cm-agenda__month">{mode === 'week' ? new Intl.DateTimeFormat('es-ES',{day:'numeric', month:'short',year:'numeric'}).formatRange(days[0], days[6]) : new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(calendarDate)}</p></div><div className="cm-toolbar"><button type="button" aria-label={mode === 'week' ? 'Semana anterior' : 'Mes anterior'} onClick={() => setCalendarDate(mode === 'week' ? new Date(calendarDate.getFullYear(), calendarDate.getMonth(), calendarDate.getDate() - 7) : new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1))}>←</button><button type="button" onClick={() => setCalendarDate(new Date(`${today}T12:00:00`))}>Hoy</button><button type="button" aria-label={mode === 'week' ? 'Semana siguiente' : 'Mes siguiente'} onClick={() => setCalendarDate(mode === 'week' ? new Date(calendarDate.getFullYear(), calendarDate.getMonth(), calendarDate.getDate() + 7) : new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1))}>→</button><button type="button" aria-pressed={mode === 'week'} onClick={() => setMode('week')}>Semana</button><button type="button" aria-pressed={mode === 'month'} onClick={() => setMode('month')}>Mes</button></div></div>
     <div className="cm-agenda__layout"><div className="cm-agenda__main"><p className="cm-agenda__intro" data-moving={gesture?.phase === 'moving' || undefined}>También puedes pulsar «Elegir fecha» para planificar sin arrastrar.</p><div className="cm-calendar"><div className="cm-calendar__days">{['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((label, index) => <span key={index}>{label}</span>)}</div><div className="cm-calendar__grid">{days.map((date) => {
-      const key = dayKey(date), dayItems = items.filter((item) => item.scheduled_date === key && (item.status === 'scheduled' || item.status === 'published')).sort((a, b) => (a.scheduled_time || '').localeCompare(b.scheduled_time || ''))
-      return <div key={key} data-agenda-day={key} className={`cm-day ${date.getMonth() !== calendarDate.getMonth() && mode === 'month' ? 'cm-day--muted' : ''} ${key === today ? 'cm-day--today' : ''}`} onDragOver={(event) => { if (event.dataTransfer.types.includes(dragType)) { event.preventDefault(); event.dataTransfer.dropEffect = 'move' } }} onDrop={(event) => { event.preventDefault(); const item = items.find((entry) => entry.id === event.dataTransfer.getData(dragType)); if (item) begin(item, key) }}><strong>{date.getDate()}{key === today && <span className="cm-day__today"> Hoy</span>}</strong>{dayItems.map((item) => <button type="button" draggable={available && !busy && item.status !== 'published'} key={item.id} onDragStart={(event) => startDrag(event, item)} data-status={item.status} onClick={() => onDetail(item)} title={`${item.title} · ${eventName(item.event_id)} · ${statusNames[item.status]}`}>{item.scheduled_time?.slice(0, 5)} {item.title}</button>)}</div>
+      const key = dayKey(date), dayItems = itemsOn(key)
+      return <div key={key} data-agenda-day={key} className={`cm-day ${date.getMonth() !== calendarDate.getMonth() && mode === 'month' ? 'cm-day--muted' : ''} ${key === today ? 'cm-day--today' : ''}`} onDragOver={(event) => { if (event.dataTransfer.types.includes(dragType)) { event.preventDefault(); event.dataTransfer.dropEffect = 'move' } }} onDrop={(event) => { event.preventDefault(); const item = items.find((entry) => entry.id === event.dataTransfer.getData(dragType)); if (item) begin(item, key) }}><strong>{date.getDate()}{key === today && <span className="cm-day__today"> Hoy</span>}</strong>
+        {dayItems.length > 0 && <button className="cm-day-count" type="button" onClick={() => setDayDetail(key)} aria-label={date.toLocaleDateString('es-ES',{dateStyle:'long'}) + ' · Ver publicaciones (' + dayItems.length + ')'}>{dayItems.length}</button>}
+        {dayItems.map((item) => <button type="button" draggable={available && !busy && item.status !== 'published'} key={item.id} onDragStart={(event) => startDrag(event, item)} data-status={item.status} onClick={() => onDetail(item)} title={`${item.title} · ${eventName(item.event_id)} · ${statusNames[item.status]}`}>{item.scheduled_time?.slice(0, 5)} {item.title}</button>)}</div>
     })}</div></div>
       {scheduled.length > 0 && <details className="cm-agenda-index">
         <summary>Ver en lista · {scheduled.length} {scheduled.length === 1 ? 'publicación' : 'publicaciones'}</summary>
@@ -131,6 +136,20 @@ export default function ContentCalendar({ initialItem, items, settings, busy, av
         </article>
       }) : <p className="cm-agenda__empty">{search || pendingOnly ? 'No hay contenidos con estos filtros.' : 'Añade contenidos a la biblioteca para planificarlos.'}</p>}
       </div></aside> </div>
+    {dayDetail && <div className="cm-overlay">
+      <Modal className="cm-modal cm-modal--small" title="cm-day-title" onDismiss={() => setDayDetail('')}>
+        <div className="cm-heading">
+          <h2 id="cm-day-title">{new Date(dayDetail + 'T12:00:00').toLocaleDateString('es-ES',{dateStyle:'long'})}</h2>
+          <button type="button" aria-label="Cerrar" onClick={() => setDayDetail('')}>×</button>
+        </div>
+        <div className="cm-agenda-index">
+          {itemsOn(dayDetail).map(item => <button key={item.id} type="button" onClick={() => {setDayDetail(''); onDetail(item)}}>
+            <span>{item.scheduled_time?.slice(0,5) || 'Sin hora'}</span>
+            <strong>{item.title}</strong><span>{statusNames[item.status]}</span>
+          </button>)}
+        </div>
+      </Modal>
+    </div>}
     {placement && <div className="cm-overlay"><Modal className="cm-modal cm-modal--small" title="cm-plan-title" onDismiss={cancelPlacement}><div className="cm-heading"><div><h2 id="cm-plan-title">Planificar publicación</h2><p className="cm-agenda__subject">{placement.item.title}</p></div><button type="button" aria-label="Cerrar" disabled={busy} onClick={cancelPlacement}>×</button></div><form className="cm-form" onSubmit={(event) => void save(event)}><label>Fecha<input type="date" min={today} required value={placement.date} onChange={(event) => setPlacement({ ...placement, date: event.target.value })} /></label><label>Hora ({settings.timezone})<input type="time" required value={placement.time} onChange={(event) => setPlacement({ ...placement, time: event.target.value })} /></label><p className="cm-wide cm-agenda__note">Se guardará como fecha prevista en RADAR. No se publicará automáticamente en Instagram.</p>{warnings.length > 0 && <div className="cm-wide cm-agenda__warning" role="status"><strong>Revisa la planificación</strong><ul>{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul></div>}{error && <p className="cm-wide cm-alert cm-alert--error" role="alert">{error}</p>}<div className="cm-wide cm-agenda__form-actions"><button type="button" disabled={busy} onClick={cancelPlacement}>Cancelar</button><button type="submit" className="cm-primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar en la agenda'}</button></div></form></Modal></div>}
   </section>
 }
