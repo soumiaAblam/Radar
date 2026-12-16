@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { useAccount } from '../../context/AccountContext'
 import { PublicationPreview } from '../../components/PublicationRankings/PublicationRankings'
@@ -144,7 +145,7 @@ export default function Explorer({active, visited}: {active:number; visited:numb
           {records.length ? <>
             <PublicationRankings records={records} account={selectedAccount.id} onOpen={open}/>
             <PublicationInsights records={records} onOpen={open}/>
-          </> : !error && <p className="rr-empty">Añade publicaciones en Explora o sincroniza tu cuenta para analizar el rendimiento.</p>}
+          </> : !error && <p className="rr-empty"><Link to="#explorar">Añade una publicación en Explora</Link> o sincroniza tu cuenta para analizar el rendimiento.</p>}
         </>)}
     </div>
     <div role="tabpanel" id="pub-panel-1" aria-labelledby="pub-tab-1" hidden={active !== 1}>

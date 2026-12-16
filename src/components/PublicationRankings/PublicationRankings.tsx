@@ -80,7 +80,12 @@ function PublicationRankings({ records, account, onOpen }: PublicationRankingsPr
             </button>
           })}
         </div>
-        {!ranking.length && <small>Sin publicaciones con esta métrica.</small>}
+        {!ranking.length && <div className="ranking-hint">
+          <Icon name={opportunity ? 'target' : index === 0 ? 'video' : 'carousel'} size={32}/>
+          <p>{opportunity ? 'El engagement se calcula en publicaciones con visualizaciones.'
+            : index === 0 ? 'Aquí aparecerán los reels con datos de visualizaciones.'
+            : 'Aquí aparecerán los carruseles con datos de guardados.'}</p>
+        </div>}
       </section>
     })}
   </section>

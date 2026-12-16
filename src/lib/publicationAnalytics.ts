@@ -14,14 +14,19 @@ export function getAverageEngagement(records: PublicationRecord[]) {
   return records.reduce((total, record) => total + record.engagement, 0) / records.length
 }
 
+// Conservar la ñ y permitir escribir palabras sin tildes.
+export function searchText(text: string) {
+  return text.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0301\u0308]/g, '').normalize('NFC')
+}
+
 export function filterAndSortPublications(records: PublicationRecord[], filters: PublicationFiltersState) {
   const today = new Date()
   const minimumDate = new Date(today)
   if (filters.period !== 'all') minimumDate.setDate(today.getDate() - Number(filters.period))
 
-  const search = filters.search?.trim().toLocaleLowerCase('es')
+  const search = searchText(filters.search?.trim() ?? '')
   const filtered = records.filter((record) => {
-    if (search && !(record.title + ' ' + record.topic).toLocaleLowerCase('es').includes(search)) return false
+    if (search && !searchText(record.title + ' ' + record.topic).includes(search)) return false
     const matchesFormat = filters.format === 'all' || record.format === filters.format
     const matchesTopic = filters.topic === 'all' || record.topic === filters.topic
     const matchesPeriod = filters.period === 'all' || new Date(`${record.date}T00:00:00`) >= minimumDate

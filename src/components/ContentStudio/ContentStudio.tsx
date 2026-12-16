@@ -1,5 +1,6 @@
 import Icon, { type IconName } from '../Icon'
 import { uploadVisual } from '../../lib/editorialMedia'
+import { searchText } from '../../lib/publicationAnalytics'
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import { loadContentPosts, saveContentPosts } from '../../lib/contentStudioStorage'
 import { ensureDemoSession, supabase } from '../../lib/supabase'
@@ -43,6 +44,7 @@ function ContentStudio({ account }: ContentStudioProps) {
   const accountId = account.id, username = account.handle
   const [posts, setPosts] = useState<ContentPost[]>(() => loadContentPosts(accountId))
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'all' | ContentStatus>('all')
   const [message, setMessage] = useState('')
   const [scheduling, setScheduling] = useState(false)
@@ -70,13 +72,17 @@ function ContentStudio({ account }: ContentStudioProps) {
   }, [])
 
   const active = posts.find((post) => post.id === activeId) ?? null
-  const visiblePosts = useMemo(() => posts.filter((post) => filter === 'all' || post.status === filter).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [filter, posts])
+  const visiblePosts = useMemo(() => posts.filter(post => {
+    if (filter !== 'all' && post.status !== filter) return false
+    return !search.trim() || [post.idea, post.description, post.hashtags].some(value =>
+      searchText(value ?? '').includes(searchText(search.trim())))
+  }).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [filter, posts, search])
 
   const updateActive = (patch: Partial<ContentPost>) => {
     if (!active) return
     setPosts((current) => current.map((post) => post.id === active.id ? { ...post, ...patch, updatedAt: new Date().toISOString() } : post))
   }
-  const createPost = () => { const post = newPost(); setPosts((current) => [post, ...current]); setActiveId(post.id); setFilter('all'); setMessage('Nuevo borrador creado y guardado automáticamente.') }
+  const createPost = () => { const post = newPost(); setPosts((current) => [post, ...current]); setActiveId(post.id); setSearch(''); setFilter('all'); setMessage('Nuevo borrador creado y guardado automáticamente.') }
   const setStatus = (status: ContentStatus, success: string) => { if (!active) return; updateActive({ status }); setMessage(success) }
 
   const selectFile = (event: ChangeEvent<HTMLInputElement>) => {
@@ -168,7 +174,15 @@ function ContentStudio({ account }: ContentStudioProps) {
               <option value={status} key={status}>{statusCopy[status].label}</option>)}
           </select>
         </label>
-        <div className="content-studio__post-list">{visiblePosts.length ? visiblePosts.map((post) => <button type="button" key={post.id} className={post.id === activeId ? 'content-studio__post is-selected' : 'content-studio__post'} onClick={() => setActiveId(post.id)}><span className={`content-studio__status content-studio__status--${statusCopy[post.status].tone}`}>{statusCopy[post.status].label}</span><strong>{post.idea || 'Nueva publicación'}</strong><small>{formatDate(post.scheduledFor || post.updatedAt)}</small>{post.status === 'published' && <em>Modo local: no enviada</em>}</button>) : <p className="content-studio__empty">{posts.length ? 'Sin borradores en este estado.' : 'Aquí aparecerán tus borradores.'}</p>}</div>
+        {(posts.length > 1 || search) && <label className="queue-search">
+          <span>Buscar borradores <small role="status">{visiblePosts.length} de {posts.length}</small></span>
+          <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Idea, texto o hashtag"/>
+        </label>}
+        {active && !visiblePosts.includes(active) && <div className="queue-current" role="status">
+          <span>El borrador abierto está fuera de los resultados.</span>
+          <button type="button" className="queue-reset" onClick={() => { setSearch(''); setFilter('all') }}>Mostrar en la lista</button>
+        </div>}
+        <div className="content-studio__post-list">{visiblePosts.length ? visiblePosts.map((post) => <button type="button" key={post.id} aria-pressed={post.id === activeId} className={post.id === activeId ? 'content-studio__post is-selected' : 'content-studio__post'} onClick={() => setActiveId(post.id)}><span className={`content-studio__status content-studio__status--${statusCopy[post.status].tone}`}>{statusCopy[post.status].label}</span><strong>{post.idea || 'Nueva publicación'}</strong><small>{formatDate(post.scheduledFor || post.updatedAt)}</small>{post.status === 'published' && <em>Modo local: no enviada</em>}</button>) : <p className="content-studio__empty">{posts.length ? <>Sin resultados. {!active && <button className="queue-reset" onClick={() => { setSearch(''); setFilter('all') }}>Ver todos</button>}</> : 'Aquí aparecerán tus borradores.'}</p>}</div>
       </aside>
       {active ? <div className="content-studio__editor">
         <div className="content-studio__step"><span>1</span><div><h3>Objetivo y enfoque</h3><p>Define qué debe conseguir esta publicación.</p></div></div>

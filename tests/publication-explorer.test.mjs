@@ -33,3 +33,11 @@ test('los máximos comparan medias de grupos repetidos y omiten empates',()=>{
   assert.deepEqual(lib.leadingGroup(rows,byFormat,'views'),{label:'reel',count:2,average:6})
   assert.equal(lib.leadingGroup(rows.slice(0,2),byFormat,'views'),null)
 })
+
+test('busca en títulos y temas sin tildes y conserva la ñ', () => {
+  const rows = [{...post(1,20), title:'Cómo enseñar', topic:'Comunicación'}]
+  for (const search of ['COMO', 'comunicacion', 'enseñar']) {
+    assert.equal(lib.filterAndSortPublications(rows, {...filters, search}).length, 1)
+  }
+  assert.equal(lib.filterAndSortPublications(rows, {...filters, search:'ensenar'}).length, 0)
+})
