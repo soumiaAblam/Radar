@@ -16,6 +16,8 @@ type ProfileDetails = {
   email: string
 }
 
+const previews = new Map<string, ProfileDetails>()
+
 async function readableFunctionError(error: unknown, fallback: string) {
   const context = (error as { context?: Response })?.context
   if (context) {
@@ -50,9 +52,8 @@ function Header({ title }: HeaderProps) {
   const [connectingLevel, setConnectingLevel] = useState<'basic' | 'advanced' | null>(null)
   const isProtectedDemo = accounts.some(account => account.isPrimary)
   const [isAuthorizingPrimary, setIsAuthorizingPrimary] = useState(false)
-  const [profile, setProfile] = useState<ProfileDetails>({ name: 'Usuario demo', email: 'demo@demo.com' })
+  const [profile, setProfile] = useState<ProfileDetails>(() => previews.get(selectedAccount.id) ?? { name: 'Usuario demo', email: 'demo@demo.com' })
   const [profileDraft, setProfileDraft] = useState<ProfileDetails>(profile)
-  const [newPassword, setNewPassword] = useState('')
   const [profileMessage, setProfileMessage] = useState('')
 
   useEffect(() => {
@@ -72,22 +73,24 @@ function Header({ title }: HeaderProps) {
 
   const openProfileEditor = () => {
     setProfileDraft(profile)
-    setNewPassword('')
     setProfileMessage('')
     setOpenPanel('edit-profile')
   }
 
   const saveProfile = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    setProfile({
+    const updated = {
       name: profileDraft.name.trim() || profile.name,
       email: profileDraft.email.trim() || profile.email,
-    })
-    setNewPassword('')
-    setProfileMessage('Perfil actualizado en esta sesión de demostración.')
+    }
+    previews.set(selectedAccount.id, updated)
+    setProfile(updated)
+    setProfileDraft(updated)
+    setProfileMessage('Perfil de demostración actualizado.')
   }
 
   const signOut = async () => {
+    previews.clear()
     await supabase.auth.signOut()
     window.location.assign('/')
   }
@@ -146,9 +149,17 @@ function Header({ title }: HeaderProps) {
   }
   const locked = managing || !!connectingLevel || isAuthorizingPrimary
   const syncing = syncState === 'busy'
+  const requiresAuth = selectedAccount.source === 'instagram' && selectedAccount.connectionStatus !== 'connected'
+  const warning = !!accountError || requiresAuth || syncState === 'failed'
+  const activity = accountError || (requiresAuth ? 'Autoriza la cuenta para actualizar tus datos.'
+    : syncing ? 'Actualizando métricas y publicaciones…'
+    : syncState === 'failed' ? 'No se pudo completar la sincronización.'
+    : syncState === 'done' ? 'Sincronización completada en esta sesión.'
+    : selectedAccount.source === 'demo' ? 'Estás viendo una cuenta de demostración.'
+    : 'Cuenta conectada. Puedes actualizar tus métricas desde la cabecera.')
   const syncText = syncing ? 'Sincronizando…' : syncState === 'failed' ? 'Falló la sincronización · Reintentar' : 'Sincronizar métricas y publicaciones'
   const closeProfile = () => {
-    if ((!newPassword && profile.name === profileDraft.name && profile.email === profileDraft.email) ||
+    if ((profile.name === profileDraft.name && profile.email === profileDraft.email) ||
         window.confirm('¿Descartar los cambios de perfil sin guardar?')) closePanel()
   }
   return <>
@@ -171,7 +182,7 @@ function Header({ title }: HeaderProps) {
           {openPanel === 'accounts' && <section className="header-panel switch-panel" aria-label="Cuentas vinculadas">
             {accounts.map(account => <button key={account.id} type="button" aria-pressed={account.id === selectedAccount.id}
               onClick={() => { selectAccount(account.id); closePanel() }}>
-              <Icon name="instagram"/>@{account.handle}{account.id === selectedAccount.id && <Icon name="check"/>}
+              <Icon name="instagram"/><span>@{account.handle}<small>{account.source === 'demo' ? 'Demostración' : account.connectionStatus === 'connected' ? 'Conectada' : 'Requiere autorización'}</small></span>{account.id === selectedAccount.id && <Icon name="check"/>}
             </button>)}
           </section>}
         </div>
@@ -196,7 +207,7 @@ function Header({ title }: HeaderProps) {
       </div>
       <div className="app-header__actions">
         <div className="header-popover" ref={bellRef}>
-          <button type="button" className="icon-button" aria-label="Notificaciones" aria-expanded={openPanel === 'notifications'} onClick={() => togglePanel('notifications')}>
+          <button type="button" className="icon-button" data-warning={warning} aria-label={warning ? 'Notificaciones pendientes' : 'Notificaciones'} aria-expanded={openPanel === 'notifications'} onClick={() => togglePanel('notifications')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
           </button>
           {openPanel === 'notifications' && (
@@ -205,7 +216,13 @@ function Header({ title }: HeaderProps) {
                 <h2>Notificaciones</h2>
                 <button type="button" aria-label="Cerrar notificaciones" onClick={closePanel}><Icon name="close"/></button>
               </div>
-              <p>No tienes nuevas notificaciones.</p>
+              <strong>@{selectedAccount.handle}</strong>
+              <p role="status">{activity}</p>
+              {warning && <button className="account-control" onClick={() => {
+                if (accountError) void refreshAccounts()
+                else if (requiresAuth) togglePanel('add-account')
+                else void synchronize()
+              }}>{requiresAuth && !accountError ? 'Gestionar cuentas' : 'Reintentar'}</button>}
             </section>
           )}
         </div>
@@ -220,7 +237,12 @@ function Header({ title }: HeaderProps) {
               <strong>{profile.name}</strong>
               <span>{profile.email}</span>
               <div className="profile-panel__actions">
-                <button type="button" onClick={openProfileEditor}>Editar cuenta</button>
+                <button type="button" onClick={openProfileEditor}>Editar perfil</button>
+                <button type="button" aria-haspopup="dialog" onClick={() => {
+                  closePanel()
+                  profileRef.current?.querySelector('button')?.focus()
+                  window.dispatchEvent(new Event('radar:preferences'))
+                }}>Ajustes de visualización</button>
                 <button type="button" className="profile-panel__logout" onClick={signOut}>Cerrar sesión</button>
               </div>
             </section>
@@ -256,11 +278,10 @@ function Header({ title }: HeaderProps) {
           <button type="button" className="profile-edit-modal__close" aria-label="Cerrar edición de perfil" onClick={closeProfile}><Icon name="close"/></button>
           <p>PERFIL</p>
           <h2 id="profile-edit-title">Editar perfil</h2>
-          <span>Actualiza los datos visibles de tu cuenta.</span>
-          <form onSubmit={saveProfile}>
+          <span>Solo cambia cómo se muestra este perfil hasta que recargues la página. Tus datos de acceso se mantienen.</span>
+          <form onSubmit={saveProfile} onChange={() => setProfileMessage('')}>
             <label>Nombre<input type="text" value={profileDraft.name} onChange={(event) => setProfileDraft((current) => ({ ...current, name: event.target.value }))} autoComplete="name" required /></label>
             <label>Email<input type="email" value={profileDraft.email} onChange={(event) => setProfileDraft((current) => ({ ...current, email: event.target.value }))} autoComplete="email" required /></label>
-            <label>Nueva contraseña<input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="Dejar en blanco para no cambiarla" autoComplete="new-password" minLength={6} /></label>
             <div className="profile-edit-modal__actions"><button type="button" onClick={closeProfile}>Cancelar</button><button type="submit">Guardar cambios</button></div>
           </form>
           {profileMessage && <strong className="profile-edit-modal__message" role="status">{profileMessage}</strong>}

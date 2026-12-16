@@ -1,8 +1,6 @@
 import Icon from '../Icon'
-import { useDismiss } from '../../lib/useDismiss'
 import './sidebar.css'
-import { NavLink } from 'react-router-dom'
-import { useState } from 'react'
+import { Link, NavLink } from 'react-router-dom'
 
 const navigationItems = [
   { icon: 'summary', label: 'Resumen', href: '/Dashboard' },
@@ -23,21 +21,26 @@ function NavigationIcon({ name }: { name: NavigationIconName }) {
 }
 
 function Sidebar() {
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
-  const settingsRef = useDismiss<HTMLDivElement>(isSettingsOpen, () => setIsSettingsOpen(false))
-
   return (
     <aside className="sidebar" aria-label="Navegación principal">
-      <a className="sidebar-brand" href="/Dashboard" aria-label="Retorika Radar, ir al inicio">
+      <button className="skip-main" onClick={() => {
+        const main = document.querySelector('main')
+        if (main) {
+          main.tabIndex = -1
+          main.focus({ preventScroll: true })
+          window.scrollTo(0, 0)
+        }
+      }}>Saltar al contenido</button>
+      <Link className="sidebar-brand" to="/Dashboard" aria-label="Retorika Radar, ir al inicio">
         <strong>RETORIKA</strong>
         <span>RADAR</span>
-      </a>
+      </Link>
 
       <nav>
         <ul className="sidebar-menu">
           {navigationItems.map((item) => (
             <li key={item.label}>
-              <NavLink className={({ isActive }) => isActive ? 'sidebar-link sidebar-link--active' : 'sidebar-link'} to={item.href} aria-label={item.label}>
+              <NavLink className={({ isActive }) => isActive ? 'sidebar-link sidebar-link--active' : 'sidebar-link'} to={item.href} aria-label={item.label} title={item.label}>
                 <NavigationIcon name={item.icon} />
                 <span className="nav-full">{item.label}</span>
                 <span className="nav-short" aria-hidden="true">{item.icon === 'content' ? 'Contenidos' : item.label}</span>
@@ -47,27 +50,9 @@ function Sidebar() {
         </ul>
       </nav>
 
-      <div className="sidebar-settings-wrap" ref={settingsRef}>
-        {isSettingsOpen && (
-          <section className="settings-menu" aria-label="Menú de ajustes">
-            <button type="button" className="settings-menu__close" aria-label="Cerrar ajustes" onClick={() => setIsSettingsOpen(false)}><Icon name="close"/></button>
-            <div className="settings-menu__group settings-menu__group--first">
-              <button type="button">Ajustes lingüísticos</button>
-              <button type="button">Ajustes de apariencia</button>
-              <button type="button">Ajustes de fuentes</button>
-            </div>
-            <div className="settings-menu__group">
-              <button type="button">Ajustes de privacidad</button>
-            </div>
-            <div className="settings-menu__group settings-menu__group--danger">
-              <button type="button">Desactivar cuenta</button>
-              <button type="button">Eliminar cuenta</button>
-            </div>
-          </section>
-        )}
-        <button type="button" className="sidebar-settings" aria-expanded={isSettingsOpen} onClick={() => setIsSettingsOpen((isOpen) => !isOpen)}>
-          <Icon name="settings" />
-          Ajustes
+      <div className="sidebar-settings-wrap">
+        <button type="button" className="sidebar-settings" aria-label="Ajustes" title="Ajustes" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event('radar:preferences'))}>
+          <Icon name="settings" /><span>Ajustes</span>
         </button>
       </div>
     </aside>

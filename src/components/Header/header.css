@@ -108,3 +108,40 @@
 .account-confirm .profile-edit-modal__actions button { min-height: 44px; }
 .account-confirm .profile-edit-modal__actions button:last-child { background: #ba2142; color: white; border-color: #ba2142; }
 .account-confirm .profile-edit-modal__actions button:last-child:hover { background: #951835; }
+
+.active-account > span:first-child { display: flex; align-items: center; gap: .35rem; }
+.active-account > span:first-child::before { content: ''; width: .44rem; height: .44rem; border-radius: 50%; background: currentColor; }
+.app-header .account-control { min-height: 44px; }
+.account-control[aria-expanded=true] svg:last-child:not(:first-child) { transform: rotate(180deg); }
+.switch-panel button { min-height: 52px; gap: .7rem; }
+.switch-panel button span { min-width: 0; }
+.switch-panel small { display: block; font-size: .75rem; color: #476181; margin-top: .15rem; font-weight: 500; }
+.switch-panel svg { flex-shrink: 0; }
+.app-header .icon-button[data-warning=true] { position: relative; }
+.icon-button[data-warning=true]::after {
+  content: '';
+  position: absolute;
+  top: 16%;
+  right: 19%;
+  background: #d91465;
+  border: 2px solid white;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.app-header :is(.profile-panel, .notification-panel) { width: min(18rem, 100vw - 2rem); overflow-wrap: anywhere; }
+.app-header .notification-panel strong { font-size: .87rem; }
+.app-header .notification-panel p, .app-header .profile-panel > span, .profile-edit-modal__card > span { font-size: .85rem; color: #486084; margin-top: .35rem; line-height: 1.5; }
+.notification-panel .account-control { margin-top: .75rem; }
+.profile-panel__actions button { font-size: .85rem; min-height: 42px; }
+.profile-edit-modal__card { max-height: 90dvh; overflow-y: auto; }
+@media (max-width: 560px) {
+  .app-header__actions .header-popover { position: static; }
+  .app-header__actions .header-panel { right: 1rem; top: calc(100% + .25rem); }
+  .app-header .header-panel { max-height: min(58dvh, 100dvh - 16rem); }
+  .app-header .icon-button, .app-header .profile-avatar { width: 42px; height: 42px; }
+}
+@media (max-height: 520px) {
+  .dashboard-shell .app-header { position: relative; }
+  .app-header .header-popover .header-panel { max-height: 65dvh; }
+}
