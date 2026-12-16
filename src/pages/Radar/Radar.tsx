@@ -1,3 +1,5 @@
+import Icon from '../../components/Icon'
+import { ReadingMode } from '../../components/RadarFlipCard/reading'
 import { useEffect, useMemo, useState } from 'react'
 import Header from '../../components/Header/Header'
 import AiRadarDiagnosis from '../../components/AiRadarDiagnosis/AiRadarDiagnosis'
@@ -15,6 +17,7 @@ import './Radar.css'
 
 function RadarPage() {
   const { selectedAccount } = useAccount()
+  const [reading,setReading] = useState(false)
   const [revision, refresh] = useState(0)
   const [loaded,setLoaded] = useState(selectedAccount.source === 'demo' ? 0 : -1)
   const [failed,setFailed] = useState(false)
@@ -91,11 +94,26 @@ function RadarPage() {
         <Header title="Radar" />
         <main className="dashboard-content radar-page">
           <RadarOverview count={records.length} loading={loading} failed={failed} retry={() => refresh(value => value + 1)} />
+          <div className="radar-tools">
+            <nav aria-label="Ir a una sección de Radar">
+              <a href="#ai-radar-title"><Icon name="sparkle"/> Lectura IA</a>
+              {!loading && (!failed || records.length > 0) && <>
+                <a href="#radar-opportunities-title"><Icon name="trend"/> Señales</a>
+                <a href="#radar-experiments-title"><Icon name="target"/> Pruebas</a>
+              </>}
+            </nav>
+            <div role="group" aria-label="Vista de Radar">
+              <button aria-pressed={!reading} onClick={() => setReading(false)}><Icon name="grid"/> Tarjetas</button>
+              <button aria-pressed={reading} onClick={() => setReading(true)}><Icon name="list"/> Lectura</button>
+            </div>
+          </div>
+          <ReadingMode.Provider value={reading}>
           <AiRadarDiagnosis key={selectedAccount.id + selectedAccount.level} account={selectedAccount} recordsCount={records.length} metricsPending={loading || failed} />
           {!loading && (!failed || records.length > 0) && <>
           <RadarOpportunities opportunities={insights.opportunities} />
           <RadarExperimentPlan experiments={insights.experiments} />
           </>}
+          </ReadingMode.Provider>
         </main>
       </div>
     </div>

@@ -1,6 +1,7 @@
+import { ReadingMode } from './reading'
 import Icon from '../../components/Icon'
 import { useDismiss } from '../../lib/useDismiss'
-import { useState, type ReactNode } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
 import './radar-flip-card.css'
 
 type Illustration = 'format' | 'topic' | 'time' | 'analysis' | 'experiment' | 'alert' | 'signal' | 'interaction' | 'reach'
@@ -43,15 +44,22 @@ function CardIllustration({ kind }: { kind: Illustration }) {
 }
 
 export default function RadarFlipCard({ title, children, tone, illustration }: Props) {
+  const reading = useContext(ReadingMode)
   const [hovered, setHovered] = useState(false)
   const [pinned, setPinned] = useState(false)
   const kind = illustration ?? illustrationFor(title)
   const open = hovered || pinned
-  const panel = useDismiss<HTMLButtonElement>(open, () => { setHovered(false); setPinned(false) })
-  return <button data-kind={kind} ref={panel} type="button" className={`radar-flip ${tone ? `radar-flip--${tone}` : ''} ${open ? 'is-open' : ''}`} aria-expanded={open} onPointerEnter={(event) => { if (event.pointerType === 'mouse') setHovered(true) }} onPointerLeave={(event) => { if (event.pointerType === 'mouse') setHovered(false) }} onClick={() => setPinned((value) => !value)}>
+  const panel = useDismiss<HTMLButtonElement>(!reading && open, () => { setHovered(false); setPinned(false) })
+  if (reading) return <article className="radar-flip radar-reading" data-kind={kind}>
+    <CardIllustration kind={kind}/>
+    <div><strong className="radar-flip__title">{title}</strong>
+      <div className="radar-flip__content">{children}</div>
+    </div>
+  </article>
+  return <button data-kind={kind} ref={panel} type="button" className={`radar-flip ${tone ? `radar-flip--${tone}` : ''} ${open ? 'is-open' : ''}`} aria-expanded={open} onPointerEnter={(event) => { if (event.pointerType === 'mouse') setHovered(true) }} onPointerLeave={(event) => { if (event.pointerType === 'mouse') setHovered(false) }} onClick={() => { if (pinned) setHovered(false); setPinned(!pinned) }}>
     <span className="radar-flip__inner">
       <span className="radar-flip__face radar-flip__front" aria-hidden={open}><span className="radar-flip__accent" /><span className="radar-flip__heading"><span className="radar-flip__title">{title}</span><CardIllustration kind={kind} /></span><span className="radar-flip__hint">Ver información <span aria-hidden="true"><Icon name="arrow"/></span></span></span>
-      <span className="radar-flip__face radar-flip__back" aria-hidden={!open}><span className="radar-flip__back-title">{title}</span><span className="radar-flip__content">{children}</span><span className="radar-flip__hint">Pulsa para fijar o cerrar</span></span>
+      <span className="radar-flip__face radar-flip__back" aria-hidden={!open}><span className="radar-flip__back-title">{title}</span><span className="radar-flip__content">{children}</span><span className="radar-flip__hint">{pinned ? 'Pulsa para cerrar' : 'Pulsa para fijar'}</span></span>
     </span>
   </button>
 }
