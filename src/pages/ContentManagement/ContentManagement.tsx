@@ -15,6 +15,7 @@ import ContentThumbnail from './ContentThumbnail'
 import ContentCalendar from './ContentCalendar'
 import DrivePanel, { type DriveSource } from './DrivePanel'
 import './content-management.css'
+import './editor.css'
 import './search.css'
 
 const views = [
@@ -111,7 +112,7 @@ function ContentWorkspace({ account }: { account: RadarAccount }) {
   const hiddenCount = selected.filter(id => !visibleIds.has(id)).length
   const setStat = (next: string) => { setStatus(next); setView('library') }
   const openEdit = (item?: ContentItem) => { setDetail(null); setEditing(item ?? null); setDraft(item ? fromItem(item) : blank()); setFormError('') }
-  const closeForm = () => { if (window.confirm('¿Cerrar el formulario? Se perderán los cambios no guardados.')) { setDraft(null); setEditing(null); setFormError('') } }
+  const closeForm = () => { if (busy) return; if (JSON.stringify(draft) === JSON.stringify(editing ? fromItem(editing) : blank()) || window.confirm('¿Cerrar el formulario? Se perderán los cambios no guardados.')) { setDraft(null); setEditing(null); setFormError('') } }
   const save = async (event: FormEvent) => {
     event.preventDefault(); if (!draft) return
     const drive = parseDriveUrl(draft.drive_url)
@@ -119,10 +120,14 @@ function ContentWorkspace({ account }: { account: RadarAccount }) {
     if (!drive.valid) return setFormError('Introduce un enlace HTTPS válido a un archivo de Google Drive.')
     if (!safeHttps(draft.thumbnail_url) || !safeHttps(draft.instagram_url)) return setFormError('Las direcciones deben empezar por https://.')
     if (draft.status === 'scheduled' && (!draft.scheduled_date || !draft.scheduled_time)) return setFormError('El contenido programado necesita fecha y hora.')
-    const payload = { account_id: account.id, title: draft.title.trim(), topics: [...new Set(draft.topics.split(',').map((t) => t.trim()).filter(Boolean))], event_id: draft.event_id || null, recording_date: draft.recording_date || null, drive_url: draft.drive_url.trim(), drive_file_id: drive.id, media_kind: draft.media_kind, thumbnail_url: draft.thumbnail_url.trim(), status: draft.status, scheduled_date: draft.status === 'pending' ? null : draft.scheduled_date || null, scheduled_time: draft.status === 'pending' ? null : draft.scheduled_time || null, instagram_url: draft.instagram_url.trim() }
+    const payload = { account_id: account.id, title: draft.title.trim(),
+      ...(!editing || editing.description !== draft.description ? {description:draft.description} : {}),
+      ...(!editing || editing.notes !== draft.notes ? {notes:draft.notes} : {}),
+      topics: [...new Set(draft.topics.split(',').map((t) => t.trim()).filter(Boolean))], event_id: draft.event_id || null, recording_date: draft.recording_date || null, drive_url: draft.drive_url.trim(), drive_file_id: drive.id, media_kind: draft.media_kind, thumbnail_url: draft.thumbnail_url.trim(), status: draft.status, scheduled_date: draft.status === 'pending' ? null : draft.scheduled_date || null, scheduled_time: draft.status === 'pending' ? null : draft.scheduled_time || null, instagram_url: draft.instagram_url.trim() }
     if (payload.status === 'scheduled') { const warnings = editorialWarnings({ ...payload, id: editing?.id || 'new', created_at: '', published_at: null } as ContentItem, items, settings); if (warnings.length && !window.confirm(`${warnings.join('\n')}\n\n¿Programar igualmente?`)) return }
     const ok = await mutate(() => editing ? supabase.from('editorial_content').update({ ...payload, updated_at: new Date().toISOString() }).eq('account_id', account.id).eq('id', editing.id) : supabase.from('editorial_content').insert(payload), 'Contenido guardado.')
     if (ok) { setDraft(null); setEditing(null); setFormError('') }
+    else setFormError('No se pudo guardar. Conservamos los cambios en esta ficha para que puedas reintentarlo.')
   }
   const changeStatus = async (item: ContentItem, next: ContentStatus) => {
     if (next === 'scheduled') { openEdit(item); setDraft({ ...fromItem(item), status: 'scheduled' }); return }
@@ -136,7 +141,7 @@ function ContentWorkspace({ account }: { account: RadarAccount }) {
   }
   const startEditing = choose
   const remove = (item: ContentItem) => { if (window.confirm(`¿Eliminar «${item.title}» de la biblioteca? El archivo de Drive no se modifica.`)) void mutate(() => supabase.from('editorial_content').delete().eq('account_id', account.id).eq('id', item.id), 'Registro eliminado.'); setDetail(null) }
-  const duplicate = (item: ContentItem) => { setEditing(null); setDraft({ ...fromItem(item), title: `${item.title} (copia)`, drive_url: '', status: 'pending', scheduled_date: '', scheduled_time: '' }); setFormError('La copia no incluye el enlace de Drive para evitar duplicados.') }
+  const duplicate = (item: ContentItem) => { setDetail(null); setEditing(null); setDraft({ ...fromItem(item), title: `${item.title} (copia)`, drive_url: '', status: 'pending', scheduled_date: '', scheduled_time: '' }); setFormError('La copia no incluye el enlace de Drive para evitar duplicados.') }
   const reschedule = async (item: ContentItem, date: string, time: string) => {
     if (item.status === 'published') { setError('Un contenido publicado no se puede reprogramar.'); return false }
     return mutate(() => supabase.from('editorial_content').update({ status: 'scheduled', scheduled_date: date, scheduled_time: time, updated_at: new Date().toISOString() }).eq('account_id', account.id).eq('id', item.id).neq('status', 'published').select('id').single(), 'Planificación actualizada en RADAR.')
@@ -198,8 +203,45 @@ function ContentWorkspace({ account }: { account: RadarAccount }) {
     <div role="tabpanel" id="cm-panel-events" aria-labelledby="cm-tab-events" hidden={view !== 'events'}>
     {view === 'events' && <section className="cm-panel"><div className="cm-heading"><div><p className="cm-kicker">ORGANIZA POR ORIGEN</p><h2>Eventos</h2></div><button className="cm-primary" disabled={!available || busy} onClick={() => setEventDraft({ name:'',event_date:'',location:'' })}><Icon name="plus"/> Crear evento</button></div>{!events.length ? <div className="cm-empty">Todavía no hay eventos. Crea el primero.</div> : <div className="cm-event-grid">{events.map((e) => { const related = items.filter((i) => i.event_id === e.id); return <article className="cm-event" key={e.id}><span>✳</span><h3>{e.name}</h3><p>{[e.event_date,e.location].filter(Boolean).join(' · ') || 'Sin fecha ni lugar'}</p><strong>{related.length} archivos</strong><small>{related.filter((i) => i.status === 'pending').length} pendientes · {related.filter((i) => i.status === 'scheduled').length} programados · {related.filter((i) => i.status === 'published').length} publicados</small><div><button onClick={() => { clearFilters(); setEventFilter(e.id); setView('library') }}>Ver contenidos <Icon name="arrow"/></button><button onClick={() => setEventDraft({ id:e.id,name:e.name,event_date:e.event_date || '',location:e.location })}><Icon name="edit" size={16}/> Editar</button></div></article> })}</div>}</section>}
     </div>
-    {draft && <div className="cm-overlay"><Modal className="cm-modal" title="cm-form-title" onDismiss={() => { if (!busy) closeForm() }}><div className="cm-heading"><h2 id="cm-form-title">{editing ? 'Editar contenido' : 'Añadir contenido'}</h2><button type="button" onClick={closeForm} aria-label="Cerrar">×</button></div><form onSubmit={(e) => void save(e)} className="cm-form"><label className="cm-wide">Título<input required maxLength={200} value={draft.title} onChange={(e) => setDraft({ ...draft,title:e.target.value })} /></label><label className="cm-wide">Temáticas <small>(separadas por comas)</small><input value={draft.topics} onChange={(e) => setDraft({ ...draft,topics:e.target.value })} /></label><label>Evento<select value={draft.event_id} onChange={(e) => setDraft({ ...draft,event_id:e.target.value })}><option value="">Sin evento</option>{events.map((e) => <option value={e.id} key={e.id}>{e.name}</option>)}</select></label><label>Fecha de grabación<input type="date" value={draft.recording_date} onChange={(e) => setDraft({ ...draft,recording_date:e.target.value })} /></label><label>Tipo de archivo<select value={draft.media_kind} onChange={(e) => setDraft({ ...draft,media_kind:e.target.value as 'video' | 'image' })}><option value="video">Vídeo</option><option value="image">Imagen</option></select></label><label className="cm-wide">Enlace del archivo de Google Drive<input type="url" value={draft.drive_url} onChange={(e) => setDraft({ ...draft,drive_url:e.target.value })} placeholder="https://drive.google.com/file/d/…" /></label><label className="cm-wide">URL HTTPS de miniatura <small>(opcional)</small><input type="url" value={draft.thumbnail_url} onChange={(e) => setDraft({ ...draft,thumbnail_url:e.target.value })} /></label><label>Estado<select value={draft.status} onChange={(e) => setDraft({ ...draft,status:e.target.value as ContentStatus })}>{Object.entries(statusNames).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label><label>Fecha de publicación prevista<input type="date" value={draft.scheduled_date} onChange={(e) => setDraft({ ...draft,scheduled_date:e.target.value })} /></label><label>Hora prevista ({settings.timezone})<input type="time" value={draft.scheduled_time} onChange={(e) => setDraft({ ...draft,scheduled_time:e.target.value })} /></label><label className="cm-wide">URL de Instagram <small>(opcional)</small><input type="url" value={draft.instagram_url} onChange={(e) => setDraft({ ...draft,instagram_url:e.target.value })} /></label>{formError && <p role="alert" className="cm-alert cm-alert--error cm-wide">{formError}</p>}<button className="cm-primary" type="submit" disabled={busy}>Guardar contenido</button></form></Modal></div>}
+    {draft && <div className="cm-overlay">
+      <Modal className="cm-modal cm-editor" title="cm-form-title" onDismiss={closeForm}>
+        <div className="cm-heading"><h2 id="cm-form-title">{editing ? 'Editar contenido' : 'Añadir contenido'}</h2>
+          <button type="button" disabled={busy} onClick={closeForm} aria-label="Cerrar">×</button>
+        </div>
+        <form onSubmit={e => void save(e)} className="cm-form">
+          <fieldset className="cm-wide">
+            <legend><Icon name="post"/> Contenido</legend>
+            <label >Título<input required maxLength={200} value={draft.title} onChange={(e) => setDraft({ ...draft,title:e.target.value })} /></label>
+            <label>Tipo de archivo<select value={draft.media_kind} onChange={(e) => setDraft({ ...draft,media_kind:e.target.value as 'video' | 'image' })}><option value="video">Vídeo</option><option value="image">Imagen</option></select></label>
+            <label className="cm-wide">Descripción<textarea rows={3} value={draft.description} onChange={e => setDraft({...draft,description:e.target.value})}/></label>
+            <label className="cm-wide"><span>Temáticas <small>(separadas por comas)</small></span><input value={draft.topics} onChange={(e) => setDraft({ ...draft,topics:e.target.value })} /></label>
+            <label>Evento<select value={draft.event_id} onChange={(e) => setDraft({ ...draft,event_id:e.target.value })}><option value="">Sin evento</option>{events.map((e) => <option value={e.id} key={e.id}>{e.name}</option>)}</select></label>
+            <label>Fecha de grabación<input type="date" value={draft.recording_date} onChange={(e) => setDraft({ ...draft,recording_date:e.target.value })} /></label>
+          </fieldset>
+          <fieldset className="cm-wide">
+            <legend><Icon name="calendar"/> Planificación</legend>
+            <label className="cm-wide">Estado<select value={draft.status} onChange={(e) => setDraft({ ...draft,status:e.target.value as ContentStatus })}>{Object.entries(statusNames).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+            {draft.status === 'pending' ? <p className="cm-wide">Al guardar como pendiente, el contenido queda sin fecha ni hora.</p> : <>
+              <label>Fecha de publicación prevista<input required={draft.status === 'scheduled'} type="date" value={draft.scheduled_date} onChange={(e) => setDraft({ ...draft,scheduled_date:e.target.value })} /></label>
+              <label>Hora prevista ({settings.timezone})<input required={draft.status === 'scheduled'} type="time" value={draft.scheduled_time} onChange={(e) => setDraft({ ...draft,scheduled_time:e.target.value })} /></label>
+            </>}
+            <label className="cm-wide">Notas internas<textarea rows={2} value={draft.notes} onChange={e => setDraft({...draft,notes:e.target.value})}/></label>
+          </fieldset>
+          <fieldset className="cm-wide">
+            <legend><Icon name="folder"/> Enlaces opcionales</legend>
+            <label className="cm-wide">Enlace del archivo de Google Drive<input type="url" value={draft.drive_url} onChange={(e) => setDraft({ ...draft,drive_url:e.target.value })} placeholder="https://drive.google.com/file/d/…" /></label>
+            <label className="cm-wide">URL HTTPS de miniatura<input type="url" value={draft.thumbnail_url} onChange={(e) => setDraft({ ...draft,thumbnail_url:e.target.value })} /></label>
+            <label className="cm-wide">URL de Instagram<input type="url" value={draft.instagram_url} onChange={(e) => setDraft({ ...draft,instagram_url:e.target.value })} /></label>
+          </fieldset>
+          <footer className="cm-wide">
+            {formError && <p role="alert" className="cm-alert cm-alert--error">{formError}</p>}
+            <button type="button" disabled={busy} onClick={closeForm}>Cancelar</button>
+            <button className="cm-primary" type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar contenido'}</button>
+          </footer>
+        </form>
+      </Modal>
+    </div>}
     {eventDraft && <div className="cm-overlay"><Modal className="cm-modal cm-modal--small" title="cm-event-title" onDismiss={() => { if (!busy && window.confirm('¿Descartar los cambios del evento?')) setEventDraft(null) }}><div className="cm-heading"><h2 id="cm-event-title">{eventDraft.id ? 'Editar evento' : 'Nuevo evento'}</h2><button aria-label="Cerrar" onClick={() => { if (window.confirm('¿Descartar los cambios del evento?')) setEventDraft(null) }}>×</button></div><form className="cm-form" onSubmit={(e) => void saveEvent(e)}><label className="cm-wide">Nombre<input required maxLength={160} value={eventDraft.name} onChange={(e) => setEventDraft({ ...eventDraft,name:e.target.value })} /></label><label>Fecha<input type="date" value={eventDraft.event_date} onChange={(e) => setEventDraft({ ...eventDraft,event_date:e.target.value })} /></label><label>Lugar<input value={eventDraft.location} onChange={(e) => setEventDraft({ ...eventDraft,location:e.target.value })} /></label><button className="cm-primary" disabled={busy}>Guardar evento</button></form></Modal></div>}
-    {detail && <div className="cm-overlay"><Modal className="cm-modal cm-modal--small" title="cm-detail-title" onDismiss={() => setDetail(null)}><div className="cm-heading"><h2 id="cm-detail-title">{detail.title}</h2><button aria-label="Cerrar" onClick={() => setDetail(null)}>×</button></div><ContentThumbnail item={detail} accountId={account.id} /><p>{detail.description || 'Sin descripción'}</p><p><b>Evento:</b> {eventName(detail.event_id)}</p><p><b>Temáticas:</b> {detail.topics.join(', ') || 'Sin temática'}</p><p><b>Estado:</b> {statusNames[detail.status]}</p><p><b>Fecha prevista:</b> {detail.scheduled_date || 'Sin fecha'} {detail.scheduled_time?.slice(0,5)}</p><p><b>Notas:</b> {detail.notes || 'Sin notas'}</p><div className="cm-toolbar">{detail.drive_url && <a href={detail.drive_url} target="_blank" rel="noopener noreferrer">Abrir en Drive <Icon name="external"/></a>}<button onClick={() => openEdit(detail)}>Editar / Reprogramar</button><button onClick={() => duplicate(detail)}>Duplicar</button><button onClick={() => remove(detail)}><Icon name="trash" size={16}/> Eliminar</button></div></Modal></div>}
+    {detail && <div className="cm-overlay"><Modal className="cm-modal cm-modal--small cm-file" title="cm-detail-title" onDismiss={() => setDetail(null)}><div className="cm-heading"><h2 id="cm-detail-title">{detail.title}</h2><button aria-label="Cerrar" onClick={() => setDetail(null)}>×</button></div><ContentThumbnail item={detail} accountId={account.id} /><p>{detail.description || 'Sin descripción'}</p><p><b>Evento:</b> {eventName(detail.event_id)}</p><p><b>Temáticas:</b> {detail.topics.join(', ') || 'Sin temática'}</p><p><b>Estado:</b> {statusNames[detail.status]}</p><p><b>Fecha prevista:</b> {detail.scheduled_date?.split('-').reverse().join('/') || 'Sin fecha'} {detail.scheduled_time?.slice(0,5)}</p><p><b>Notas:</b> {detail.notes || 'Sin notas'}</p><div className="cm-toolbar">{detail.drive_url && parseDriveUrl(detail.drive_url).valid && <a href={detail.drive_url} target="_blank" rel="noopener noreferrer">Abrir en Drive <Icon name="external"/></a>}<button onClick={() => openEdit(detail)}>Editar / Reprogramar</button><button onClick={() => duplicate(detail)}>Duplicar</button><button onClick={() => remove(detail)}><Icon name="trash" size={16}/> Eliminar</button></div></Modal></div>}
   </main>
 }
