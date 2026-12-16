@@ -6,10 +6,10 @@ import type { DailyMetrics } from '../../types/metrics'
 import Icon, { type IconName } from '../Icon'
 import SectionHeading from '../SectionHeading'
 import InteractionsChart from './InteractionsChart'
-import { format } from './format'
+import { format, date } from './format'
 import { PostCard } from './PostSummary'
 
-type Props = { posts: DashboardPost[]; daily: DailyMetrics[]; loading: boolean; error: string }
+type Props = { onRetry: () => void; posts: DashboardPost[]; daily: DailyMetrics[]; loading: boolean; error: string }
 
 function MonthlyChart({ posts, now }: { posts: DashboardPost[]; now: Date }) {
   const months = monthlyPublicationCounts(posts, now)
@@ -31,20 +31,25 @@ function MonthlyChart({ posts, now }: { posts: DashboardPost[]; now: Date }) {
   </article>
 }
 
-function Metric({ name, label, value, caption, partial, title }: {
-  name: IconName; label: string; value: number | null; caption?: string; partial?: boolean; title?: string
+function Metric({ name, label, value, caption, partial, title, previous }: {
+  previous?: number | null; name: IconName; label: string; value: number | null; caption?: string; partial?: boolean; title?: string
 }) {
+  const delta = previous != null && value !== null && !partial ? value - previous : null
   return <div className={`overview-value value-${name}`} title={title}>
     <Icon name={name} size={29}/>
     <div><h3>{label}</h3>
       <strong>{value === null && <span className="sr-only">Sin datos</span>}{name === 'users' && value && value > 0 ? '+' : ''}{format(value)}</strong>
       {partial && value !== null && <small>Parcial</small>}
+      {delta !== null && <div className="period-delta" data-direction={Math.sign(delta)}>
+        {delta === 0 ? 'Sin cambios' : (delta > 0 ? '+' : '−') + format(Math.abs(delta))}
+        <span className="sr-only"> respecto al período anterior</span>
+      </div>}
       {caption && <p>{caption}</p>}
     </div>
   </div>
 }
 
-export default function DashboardPerformance({ posts, daily, loading, error }: Props) {
+export default function DashboardPerformance({ posts, daily, loading, error, onRetry }: Props) {
   const [period, setPeriod] = useState('all')
   const now = useRadarClock()
   const today = localDateKey(now)
@@ -53,6 +58,16 @@ export default function DashboardPerformance({ posts, daily, loading, error }: P
   const filtered = start ? available.filter(p => p.publishedAt && localDateKey(new Date(p.publishedAt)) >= start) : available
   const sum = (values: (number | null)[]) => values.reduce<number | null>((acc, n) => n === null ? acc : (acc ?? 0) + n, null)
   const followers = followerBalance(daily, today, Number(period))
+  const previousStart = start && datesThrough(start, Number(period) + 1)
+  const previous = previousStart && filtered.length && !error ? available.filter(post => {
+    if (!post.publishedAt) return false
+    const day = localDateKey(new Date(post.publishedAt))
+    return day >= previousStart && day < start
+  }) : []
+  const compare = previous.length > 0 && available.every(post => post.publishedAt)
+  const previousInteractions = compare && previous.every(post => interactionKeys.every(key => post[key] !== null))
+    ? sum(previous.map(interactionCount)) : null
+  const previousViews = compare && previous.every(post => post.views !== null) ? sum(previous.map(post => post.views)) : null
   const leaders = standoutPosts(available)
   const top = filtered.map(post => ({ post, count: interactionCount(post) ?? 0 }))
     .filter(p => p.count > 0).sort((a,b) => b.count - a.count).slice(0, 3)
@@ -72,15 +87,21 @@ export default function DashboardPerformance({ posts, daily, loading, error }: P
           <option value="all">Todo el historial</option><option value="30">Últimos 30 días</option><option value="90">Últimos 90 días</option>
         </select>
       </SectionHeading>
-      {error && <p role="alert">No se han podido cargar las publicaciones sincronizadas. {error}</p>}
+      {error && <p className="period-note" role="alert">No se han podido cargar las publicaciones sincronizadas. {error} <button onClick={onRetry}>Reintentar</button></p>}
       {loading ? <p role="status">Cargando los datos de la cuenta…</p> : <>
+        {start && <div className="period-note" role="status">
+          <strong>{date(start)} – {date(today)}</strong>
+          <span>{!filtered.length && !error ? 'Sin publicaciones en estas fechas.' : 'El período se aplica a los indicadores y al podio.'}
+          {compare && ' Las diferencias comparan los totales de las publicaciones con los ' + period + ' días anteriores.'}</span>
+          <button onClick={() => setPeriod('all')}>Ver todo</button>
+        </div>}
         <div className="overview-metrics">
-          <Metric name="heart" label="Interacciones" value={sum(filtered.map(interactionCount))}
+          <Metric name="heart" label="Interacciones" previous={previousInteractions} value={sum(filtered.map(interactionCount))}
             partial={filtered.some(p => interactionKeys.some(key => p[key] === null))}
             caption="Likes, comentarios, guardados y compartidos."/>
-          <Metric name="eye" label="Visualizaciones" value={sum(filtered.map(p => p.views))} partial={filtered.some(p => p.views === null)}/>
-          <Metric name="post" label="Publicaciones" value={error && !filtered.length ? null : filtered.length} partial={!!error}/>
-          <Metric name="users" label="Saldo de seguidores" caption="(nuevos seguidores − bajas)" value={followers?.net ?? null}
+          <Metric name="eye" label="Visualizaciones" previous={previousViews} value={sum(filtered.map(p => p.views))} partial={filtered.some(p => p.views === null)}/>
+          <Metric name="post" label="Publicaciones" previous={compare ? previous.length : null} value={error && !filtered.length ? null : filtered.length} partial={!!error}/>
+          <Metric name="users" label="Saldo de seguidores" caption={followers ? date(followers.from) + ' – ' + date(followers.to) : 'Se necesitan dos registros en fechas distintas.'} value={followers?.net ?? null}
             title={followers ? `Entre lecturas de ${followers.from} y ${followers.to}` : 'Faltan dos lecturas de seguidores en este período'}/>
         </div>
         <div className="overview-charts"><InteractionsChart posts={available} now={now}/><MonthlyChart posts={available} now={now}/></div>
@@ -88,14 +109,14 @@ export default function DashboardPerformance({ posts, daily, loading, error }: P
     </section>
     <section aria-labelledby="featured-title">
       <SectionHeading icon="trophy" id="featured-title" title="Contenido que deja huella">
-        <Link to="/publicaciones">Ver publicaciones <Icon name="arrow"/></Link>
+        <Link to="/publicaciones#explorar">Ver publicaciones <Icon name="arrow"/></Link>
       </SectionHeading>
       {loading ? <p role="status">Cargando publicaciones…</p> : top.length ?
         <div className="feed-grid">{top.map(({post}, i) => <PostCard key={post.id} post={post} rank={i+1}/>)}</div>
         : <p className="rr-empty">Aún no hay publicaciones con interacciones para el ranking.</p>}
     </section>
     <section aria-labelledby="stars-title">
-      <SectionHeading icon="star" id="stars-title" title="Las estrellas del feed"/>
+      <SectionHeading icon="star" id="stars-title" title="Las estrellas del feed"><span className="feed-scope">Todo el historial</span></SectionHeading>
       {!loading && (leaders.length ? <div className="feed-grid">{leaders.map(({post,reasons}) =>
         <PostCard key={post.id} post={post} reasons={reasons}/>)}</div>
         : <p className="rr-empty">Aún no hay publicaciones destacadas por comentarios, visualizaciones o likes.</p>)}

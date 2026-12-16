@@ -134,3 +134,23 @@
 @media(max-width:480px) {
   .summary-intro h1 em {display:block}
 }
+
+.period-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem .8rem;
+  align-items: center;
+  margin-top: .9rem;
+  border-left: 3px solid #3475de;
+  padding-left: .85rem;
+  font-size: .86rem;
+  color: #435b80;
+  line-height: 1.5;
+}
+.period-note strong { color: #164b9f; }
+.period-note button { background: transparent; color: #1156ba; border: 0; padding: 0; min-height: 36px; font-weight: 700; }
+.period-note button:hover { text-decoration: underline; }
+.period-delta { display: table; margin: .25rem 0; font-size: .84rem; font-weight: 700; border-radius: .45rem; color: #405577; padding: .2rem .48rem; background: #e8eff9; }
+.period-delta[data-direction="1"] { background: #dcf7ed; color: #066445; }
+.period-delta[data-direction="-1"] { background: #fff0e2; color: #8d4006; }
+.feed-scope { font-size: .86rem; color: #486084; font-weight: 500; }

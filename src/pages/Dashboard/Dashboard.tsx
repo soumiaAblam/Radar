@@ -33,6 +33,7 @@ function DashboardPage() {
   const { selectedAccount } = useAccount()
   const [dailyRecords, setDailyRecords] = useState<DailyMetrics[]>(() => loadDailyMetrics(selectedAccount.id))
   const [posts, setPosts] = useState<DashboardPost[]>([])
+  const [revision, retry] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const analysis = useMemo(() => createSummaryAnalysis(dailyRecords), [dailyRecords])
@@ -86,7 +87,7 @@ function DashboardPage() {
     }
     window.addEventListener('radar:sync-complete', onSync)
     return () => { active = false; window.removeEventListener('radar:sync-complete', onSync) }
-  }, [selectedAccount.id, selectedAccount.source])
+  }, [selectedAccount.id, selectedAccount.source, revision])
 
   const saveRecord = (metrics: DailyMetrics) => {
     const next = [...dailyRecords.filter(record => record.date !== metrics.date), metrics].sort((a,b) => a.date.localeCompare(b.date))
@@ -95,7 +96,7 @@ function DashboardPage() {
   }
 
   return <div className="dashboard-layout"><Sidebar /><div className="dashboard-shell"><Header title="Resumen" showPeriod={false} /><main className="dashboard-content summary-page premium-summary">
-    <DashboardPerformance posts={posts} daily={dailyRecords} loading={loading} error={error} />
+    <DashboardPerformance onRetry={() => retry(value => value + 1)} posts={posts} daily={dailyRecords} loading={loading} error={error} />
     <EditorialAgenda account={selectedAccount} mode="upcoming" />
     <DataCollection records={dailyRecords} onSave={saveRecord} />
     <DashboardGoals accountId={selectedAccount.id} />
