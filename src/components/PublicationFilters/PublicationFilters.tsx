@@ -1,6 +1,6 @@
 import PublicationMetricGrid from '../PublicationMetricGrid/PublicationMetricGrid'
 import Icon, { type IconName } from '../../components/Icon'
-import { useDismiss } from '../../lib/useDismiss'
+import { useRef } from 'react'
 import { useState, useMemo } from 'react'
 import PublicationDataCollection from '../PublicationDataCollection/PublicationDataCollection'
 import type { PublicationFiltersState, PublicationRecord, PublicationRecordInput } from '../../types/publication'
@@ -15,7 +15,7 @@ function PublicationFilters({ count, filtered, loading, filters, records, onChan
   const applied = [filters.search?.trim(), filters.format !== 'all', filters.period !== 'all', filters.topic !== 'all'].filter(Boolean).length
   const topics = useMemo(() => [...new Set(records.map(record => record.topic).filter(Boolean))], [records])
 
-  const panel = useDismiss<HTMLElement>(isManualOpen, () => setIsManualOpen(false))
+  const panel = useRef<HTMLElement>(null)
   return (
     <section ref={panel} className="publication-filters" aria-label="Filtros de publicaciones">
       <div className="publication-filters__heading"><span className="publication-filters__heading-icon" aria-hidden="true"><Icon name="search"/></span><div><h2>Explora tus publicaciones</h2><p role="status">{loading ? 'Cargando publicaciones…' : applied ? filtered.length + (filtered.length === 1 ? ' coincidencia' : ' coincidencias') + ' de ' + records.length + ' publicaciones' : 'Mostrando ' + count + ' de ' + filtered.length + ' publicaciones'}</p></div><button className="publication-filters__add" type="button" aria-expanded={isManualOpen} aria-controls="publication-manual-form" onClick={() => setIsManualOpen((open) => !open)}>{isManualOpen ? 'Cerrar formulario' : '+ Añadir publicación manualmente'}</button></div>

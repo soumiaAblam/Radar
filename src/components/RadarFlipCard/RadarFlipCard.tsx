@@ -1,6 +1,5 @@
 import { ReadingMode } from './reading'
 import Icon from '../../components/Icon'
-import { useDismiss } from '../../lib/useDismiss'
 import { useContext, useState, type ReactNode } from 'react'
 import './radar-flip-card.css'
 
@@ -49,14 +48,13 @@ export default function RadarFlipCard({ title, children, tone, illustration, val
   const [pinned, setPinned] = useState(false)
   const kind = illustration ?? illustrationFor(title)
   const open = hovered || pinned
-  const panel = useDismiss<HTMLButtonElement>(!reading && open, () => { setHovered(false); setPinned(false) })
   if (reading) return <article className="radar-flip radar-reading" data-kind={kind}>
     <CardIllustration kind={kind}/>
     <div><strong className="radar-flip__title">{title}</strong>
       <div className="radar-flip__content">{children}</div>
     </div>
   </article>
-  return <button data-kind={kind} ref={panel} type="button" className={`radar-flip ${tone ? `radar-flip--${tone}` : ''} ${open ? 'is-open' : ''}`} aria-expanded={open} onPointerEnter={(event) => { if (event.pointerType === 'mouse') setHovered(true) }} onPointerLeave={(event) => { if (event.pointerType === 'mouse') setHovered(false) }} onClick={() => { if (pinned) setHovered(false); setPinned(!pinned) }}>
+  return <button data-kind={kind} type="button" className={`radar-flip ${tone ? `radar-flip--${tone}` : ''} ${open ? 'is-open' : ''}`} aria-expanded={open} onPointerEnter={(event) => { if (event.pointerType === 'mouse') setHovered(true) }} onPointerLeave={(event) => { if (event.pointerType === 'mouse') setHovered(false) }} onClick={() => { if (pinned) setHovered(false); setPinned(!pinned) }}>
     <span className="radar-flip__inner">
       <span className="radar-flip__face radar-flip__front" aria-hidden={open}><span className="radar-flip__accent" /><span className="radar-flip__heading"><span className="radar-flip__title">{title}</span><CardIllustration kind={kind} /></span>
         {value && <span className="radar-measure"><b>{value}</b>{label}</span>}

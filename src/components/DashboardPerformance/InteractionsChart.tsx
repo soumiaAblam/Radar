@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { chartData, compareToAverage, localDateKey, type DashboardPost } from '../../lib/dashboardAnalytics'
 import { date, format } from './format'
 import { PostSummary, Preview } from './PostSummary'
-import { useDismiss } from '../../lib/useDismiss'
 import Icon from '../Icon'
 
 const monthLabel = (month: string) => new Date(month + '-01T12:00:00').toLocaleDateString('es-ES', { month:'long', year:'numeric' })
@@ -18,7 +17,6 @@ export default function InteractionsChart({ posts, now }: { posts: DashboardPost
   const { points, months, average, partial, missing, start } = useMemo(() =>
     chartData(posts, now, period, end), [posts, now, period, end])
   const active = points.find(p => p.post.id === selected)
-  const detail = useDismiss<HTMLDivElement>(!!active, () => setSelected(''))
   const difference = active && compareToAverage(active.total, average)
   const max = points.reduce((v,p) => Math.max(v,p.total), 1)
   const first = points[0]?.date, last = points.at(-1)?.date
@@ -46,7 +44,7 @@ export default function InteractionsChart({ posts, now }: { posts: DashboardPost
       <span><b>{format(points.length)}</b> {points.length === 1 ? 'publicación' : 'publicaciones'}</span>
       <span>Media <b>{format(average)}</b></span>
     </div>
-    <div ref={detail}>
+    <div>
       {points.length ? <div className="chart-layout">
         <div className="chart-scale" aria-hidden="true"><span>{format(max)}</span><span>{format(max/2)}</span><span>0</span></div>
         <div className="chart-scroll">

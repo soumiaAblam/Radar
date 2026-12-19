@@ -1,4 +1,3 @@
-import { useDismiss } from '../../lib/useDismiss'
 import Icon from '../../components/Icon'
 import Modal from '../../components/Modal'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -23,7 +22,6 @@ export default function ProposalEditor({ accountId, initial, busy, saveError, on
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   const closeRef = useRef<HTMLButtonElement>(null)
-  const dismissRef = useDismiss<HTMLElement>(libraryOpen, () => { setLibraryOpen(false) })
   const selected = library.find((item) => item.id === draft.editorial_content_id)
 
   useEffect(() => {
@@ -70,7 +68,7 @@ export default function ProposalEditor({ accountId, initial, busy, saveError, on
       <label>Título<input value={draft.title} required maxLength={200} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
       <label>Descripción<textarea value={draft.description} required maxLength={2200} rows={6} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></label>
       <label>Hashtags<textarea value={draft.hashtags} maxLength={500} rows={2} onChange={(event) => setDraft({ ...draft, hashtags: event.target.value })} /></label>
-      <section className="proposal-editor__media" ref={dismissRef}><div><h3>Imagen o vídeo</h3><p>{selected ? `${selected.media_kind === 'image' ? 'Imagen' : 'Vídeo'} seleccionado: ${selected.title}` : draft.editorial_content_id ? 'El material seleccionado ya no está disponible en la biblioteca.' : 'Puedes elegir un archivo de Gestión de contenidos.'}</p></div><button type="button" aria-expanded={libraryOpen} onClick={() => setLibraryOpen(!libraryOpen)}>{libraryOpen ? 'Cerrar biblioteca' : 'Elegir de la biblioteca'}</button>
+      <section className="proposal-editor__media"><div><h3>Imagen o vídeo</h3><p>{selected ? `${selected.media_kind === 'image' ? 'Imagen' : 'Vídeo'} seleccionado: ${selected.title}` : draft.editorial_content_id ? 'El material seleccionado ya no está disponible en la biblioteca.' : 'Puedes elegir un archivo de Gestión de contenidos.'}</p></div><button type="button" aria-expanded={libraryOpen} onClick={() => setLibraryOpen(!libraryOpen)}>{libraryOpen ? 'Cerrar biblioteca' : 'Elegir de la biblioteca'}</button>
         {draft.editorial_content_id && <button type="button" onClick={() => setDraft({ ...draft, editorial_content_id: null })}>Quitar selección</button>}
         {libraryOpen && <div className="proposal-editor__library"><label>Buscar en la biblioteca<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Título o carpeta" /></label>{loading ? <p role="status">Cargando biblioteca…</p> : filtered.length ? <ul>{filtered.map((item) => <li key={item.id}><button type="button" aria-pressed={draft.editorial_content_id === item.id} onClick={() => { setDraft({ ...draft, editorial_content_id: item.id }); setLibraryOpen(false) }}><span><Icon name={item.media_kind === 'image' ? 'post' : 'video'}/> {item.media_kind === 'image' ? 'Imagen' : 'Vídeo'}</span><strong>{item.title}</strong><small>{item.drive_folder_path || 'Biblioteca'}</small></button></li>)}</ul> : <p>No hay archivos con enlace para esta búsqueda. Vincula una carpeta o añade contenido en Gestión de contenidos.</p>}</div>}
       </section>

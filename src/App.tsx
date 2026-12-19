@@ -1,4 +1,3 @@
-import { useDetailsDismiss } from './lib/useDismiss'
 import { AccountProvider, useAccount } from './context/AccountContext'
 import LoginPage from './pages/Login/Login'
 import { useLayoutEffect, useRef } from 'react'
@@ -20,7 +19,6 @@ const titles: Record<string, string> = {
 function AccountRoutes() {
   const { selectedAccount, ready, accountError, refreshAccounts } = useAccount()
   const { pathname } = useLocation()
-  useDetailsDismiss(pathname)
   const navigation = useNavigationType()
   const previous = useRef(pathname)
   useLayoutEffect(() => {

@@ -1,4 +1,3 @@
-import { useDismiss } from '../../lib/useDismiss'
 import { useEffect, useMemo, useState } from 'react'
 import { createGoalSuggestions, type GoalSuggestion } from '../../lib/summaryAnalytics'
 import type { DailyMetrics } from '../../types/metrics'
@@ -33,11 +32,10 @@ function WeeklyPlan({ records }: WeeklyPlanProps) {
     setGoals((currentGoals) => currentGoals.map((goal, goalIndex) => goalIndex === index ? { ...goal, target: Number(target) } : goal))
   }
 
-  const dismissRef = useDismiss<HTMLElement>(isEditing, () => { setIsEditing(false) })
   const hasTargets = goals.some((goal) => goal.target > 0)
 
   return (
-    <section className="weekly-plan" ref={dismissRef} aria-labelledby="weekly-plan-title">
+    <section className="weekly-plan" aria-labelledby="weekly-plan-title">
       <header>
         <div><p>MI PLAN SEMANAL</p><h2 id="weekly-plan-title">Objetivos de crecimiento</h2></div>
         <button type="button" onClick={() => setIsEditing((editing) => !editing)}>{isEditing ? 'Guardar metas' : 'Editar metas'}</button>

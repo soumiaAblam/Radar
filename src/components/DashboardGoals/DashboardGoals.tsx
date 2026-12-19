@@ -1,6 +1,5 @@
 import SectionHeading from '../SectionHeading'
 import Icon from '../Icon'
-import { useDismiss } from '../../lib/useDismiss'
 import { useState, type FormEvent } from 'react'
 import { localDateKey } from '../../lib/dashboardAnalytics'
 
@@ -31,7 +30,6 @@ export default function DashboardGoals({ accountId }: { accountId: string }) {
       setOpen(false); setEditingId(null); setDraft(blank); setNotice('')
     }
   }
-  const form = useDismiss<HTMLFormElement>(open, close)
   const edit = (goal: Goal) => {
     setDraft({ ...goal, target: String(goal.target), current: String(goal.current), steps: goal.steps.join('\n') })
     setEditingId(goal.id)
@@ -62,7 +60,7 @@ export default function DashboardGoals({ accountId }: { accountId: string }) {
     <SectionHeading icon="target" id="monthly-goals-title" title="Objetivos del mes">
       {!!goals.length && !open && <button className="premium-action" type="button" onClick={() => { setOpen(true); setNotice('') }}><Icon name="plus"/> Crear objetivo</button>}
     </SectionHeading>
-    {open && <form ref={form} className="summary-goal-form" onSubmit={save}>
+    {open && <form className="summary-goal-form" onSubmit={save}>
       <div className="summary-goal-form__heading"><h3>{editingId ? 'Editar objetivo' : 'Nuevo objetivo'}</h3><button type="button" onClick={close} aria-label="Cerrar formulario">×</button></div>
       <div className="summary-goal-form__grid">
         <label className="summary-goal-form__wide">Objetivo<input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} placeholder="Ej. Aumentar las interacciones" maxLength={100} required /></label>

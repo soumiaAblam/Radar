@@ -1,4 +1,3 @@
-import { useDismiss } from '../../lib/useDismiss'
 import Icon from '../../components/Icon'
 import { useState, type FormEvent } from 'react'
 import { audienceFields, type AudienceProfile } from '../../lib/audienceStrategy'
@@ -7,16 +6,15 @@ import type { RadarAccount } from '../../context/AccountContext'
 import type { AudienceMetrics } from '../../types/audience'
 
 type Plan = { summary:string; limitations:string; steps:{ title:string; action:string; measure:string }[] }
-type Props = { active: boolean; profile: AudienceProfile; onSave: (profile: AudienceProfile) => void; account:RadarAccount; latest?:AudienceMetrics }
+type Props = { profile: AudienceProfile; onSave: (profile: AudienceProfile) => void; account:RadarAccount; latest?:AudienceMetrics }
 
-export default function AudienceStrategy({ active, profile, onSave, account, latest }: Props) {
+export default function AudienceStrategy({ profile, onSave, account, latest }: Props) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(profile)
   const [message, setMessage] = useState('')
   const [result, setResult] = useState<{ plan:Plan; signature:string } | null>(null)
   const [planLoading, setPlanLoading] = useState(false), [planError, setPlanError] = useState('')
   const dirty = JSON.stringify(profile) !== JSON.stringify(draft)
-  const dismissRef = useDismiss<HTMLFormElement>(editing && active, () => setEditing(false))
   const filled = audienceFields.filter(({ key }) => profile[key].trim())
   const defined = editing ? audienceFields.filter(({ key }) => draft[key].trim()).length : filled.length
   const signature = JSON.stringify({ profile, latest })
@@ -49,7 +47,7 @@ export default function AudienceStrategy({ active, profile, onSave, account, lat
       <span role="status">{defined} de {audienceFields.length} campos definidos</span>
       {editing && <small>Completa solo los que conozcas.</small>}
     </div>}
-    {editing ? <form className="aud-profile-form" ref={dismissRef} onSubmit={save}>
+    {editing ? <form className="aud-profile-form" onSubmit={save}>
       {audienceFields.map(({ key, label, placeholder }) => <label key={key}>{label}<textarea rows={2} maxLength={500} placeholder={placeholder} value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} /></label>)}
       <div className="aud-form-actions"><button className="aud-button" type="submit">Guardar perfil</button><button className="aud-button aud-button--outline" type="button" onClick={() => {
         if (dirty && !window.confirm('¿Descartar los cambios del perfil?')) return

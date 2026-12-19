@@ -45,6 +45,7 @@ function register(layer: Layer) {
   }
 }
 
+// Solo para capas superpuestas. Los paneles integrados se cierran con sus propios controles.
 export function useDismiss<T extends HTMLElement = HTMLElement>(open: boolean, close: () => void) {
   const ref = useRef<T>(null)
   const callback = useRef(close)
@@ -52,37 +53,10 @@ export function useDismiss<T extends HTMLElement = HTMLElement>(open: boolean, c
   useLayoutEffect(() => {
     const node = ref.current
     if (!open || !node) return
-    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const trigger = node instanceof HTMLDetailsElement ? node.querySelector('summary') : document.activeElement instanceof HTMLElement ? document.activeElement : null
     const unregister = register({ node, trigger, dismiss: () => callback.current() })
     if (node.role === 'dialog' && !node.contains(trigger)) node.querySelector<HTMLElement>(focusable)?.focus()
     return unregister
   }, [open])
   return ref
-}
-
-// Los details nativos conservan formularios montados al plegarse.
-export function useDetailsDismiss(route: string) {
-  useLayoutEffect(() => {
-    const cleanups = new Map<HTMLDetailsElement, () => void>()
-    const toggle = ({ target }: Event) => {
-      if (!(target instanceof HTMLDetailsElement)) return
-      cleanups.get(target)?.()
-      cleanups.delete(target)
-      if (target.open) cleanups.set(target, register({
-        node: target, trigger: target.querySelector('summary'), dismiss: () => { target.open = false },
-      }))
-    }
-    document.addEventListener('toggle', toggle, true)
-    const prune = new MutationObserver(() => {
-      for (const [node, cleanup] of cleanups) {
-        if (!node.isConnected) { cleanup(); cleanups.delete(node) }
-      }
-    })
-    prune.observe(document.body, { childList: true, subtree: true })
-    return () => {
-      prune.disconnect()
-      document.removeEventListener('toggle', toggle, true)
-      cleanups.forEach(cleanup => cleanup())
-    }
-  }, [route])
 }

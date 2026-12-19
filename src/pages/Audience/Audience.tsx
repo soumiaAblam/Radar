@@ -101,7 +101,7 @@ function AudienceContent() {
       ))}
     </div>
     <div id="panel-target" role="tabpanel" aria-labelledby="tab-target" hidden={currentTab !== 0}>
-      <AudienceStrategy profile={profile} onSave={saveProfile} account={selectedAccount} latest={records.at(-1)} active={currentTab === 0}/>
+      <AudienceStrategy profile={profile} onSave={saveProfile} account={selectedAccount} latest={records.at(-1)}/>
     </div>
     <div id="panel-real" role="tabpanel" aria-labelledby="tab-real" hidden={currentTab !== 1}>
       <AudienceReal onRetry={() => retry(value => value + 1)} account={selectedAccount} records={records} onSave={saveRecord} posts={posts} loading={loading} error={error} />

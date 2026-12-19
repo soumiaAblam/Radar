@@ -1,6 +1,5 @@
 import SectionHeading from '../SectionHeading'
 import Icon from '../Icon'
-import { useDismiss } from '../../lib/useDismiss'
 import { localDateKey } from '../../lib/dashboardAnalytics'
 import { useState, type FormEvent } from 'react'
 import type { DailyMetrics } from '../../types/metrics'
@@ -33,7 +32,6 @@ function DataCollection({ records, onSave }: DataCollectionProps) {
   const [metrics, setMetrics] = useState<DailyMetrics>(() => records.find(r => r.date === emptyMetrics.date) ?? emptyMetrics)
   const [message, setMessage] = useState('')
 
-  const panel = useDismiss(isFormOpen, () => setIsFormOpen(false))
   const saveMetrics = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     try {
@@ -43,7 +41,7 @@ function DataCollection({ records, onSave }: DataCollectionProps) {
   }
 
   return (
-    <section ref={panel} className="manual-entry" aria-labelledby="data-collection-title">
+    <section className="manual-entry" aria-labelledby="data-collection-title">
       <SectionHeading icon="register" id="data-collection-title" title="Registrar métricas manualmente">
         <button type="button" className="premium-action" onClick={() => setIsFormOpen(!isFormOpen)} aria-expanded={isFormOpen}>
           <Icon name={isFormOpen ? 'close' : 'plus'}/>{isFormOpen ? 'Cerrar registro' : 'Registrar métricas manualmente'}

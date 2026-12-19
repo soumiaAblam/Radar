@@ -1,5 +1,4 @@
 import ContentIntro from './ContentIntro'
-import { useDismiss } from '../../lib/useDismiss'
 import Icon from '../../components/Icon'
 import { useMemo, useState } from 'react'
 import ContentIcon from './ContentIcon'
@@ -36,8 +35,7 @@ export default function ContentDemo() {
 }
 
 function DemoCards({ items, editing, setEditing, update }: { items: DemoItem[]; editing: number | null; setEditing: (id: number | null) => void; update: (id: number, patch: Partial<DemoItem>) => void }) {
-  const dismissRef = useDismiss<HTMLElement>(editing !== null, () => { setEditing(null) })
-  return <div className="cm-library-grid">{items.map((item) => <article className="cm-library-card" key={item.id} ref={editing === item.id ? dismissRef : null}>
+  return <div className="cm-library-grid">{items.map((item) => <article className="cm-library-card" key={item.id}>
     <div className={`cm-library-card__demo-image cm-library-card__demo-image--${item.id % 4}`} aria-label="Ilustración de ejemplo, sin vídeo real"><span aria-hidden="true"><Icon name="video"/></span><small>VÍDEO DE EJEMPLO</small></div>
     <div className="cm-library-card__body"><div className="cm-library-card__top"><span className="cm-library-card__kind">DEMO</span><select className={`cm-status cm-status--${item.status === 'Publicado' ? 'published' : item.status === 'Programado' ? 'scheduled' : 'pending'}`} aria-label={`Estado del ejemplo ${item.id}`} value={item.status} onChange={(event) => update(item.id, { status: event.target.value as DemoStatus })}><option>Pendiente</option><option>Programado</option><option>Publicado</option></select></div>
       <h3>{item.title || 'Sin título'}</h3><p className="cm-library-card__description">{item.description || 'Sin descripción'}</p><div className="cm-library-card__topics"><span className="cm-topic">{item.topic || 'Sin temática'}</span></div>

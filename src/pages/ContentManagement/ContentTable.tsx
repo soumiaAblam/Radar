@@ -1,3 +1,4 @@
+import FloatingMenu from '../../components/FloatingMenu'
 import Icon from '../../components/Icon'
 import './library-list.css'
 import { Fragment, useState } from 'react'
@@ -50,14 +51,7 @@ export default function ContentTable(props: Props) {
         <td><select className={`cm-status cm-status--${item.status}`} aria-label={`Estado de ${item.title}`} value={item.status} onChange={(e) => props.onStatus(item, e.target.value as ContentStatus)} disabled={busy}>{Object.entries(statusNames).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></td>
         <td>{item.scheduled_date ? dateLabel(item.scheduled_date) : <span className="cm-no-date">Sin fecha</span>}{item.scheduled_date && item.scheduled_time && <small className="cm-list-location">{item.scheduled_time.slice(0, 5)}</small>}</td>
         <td><div className="cm-list-actions"><button type="button" onClick={() => props.onEdit(item)} aria-label={'Editar ficha de ' + item.title}><Icon name="edit" size={16}/> Editar</button>
-          <details onBlur={event => {
-            if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
-          }} onKeyDown={event => {
-            if (event.key === 'Escape') {
-              event.currentTarget.open = false
-              event.currentTarget.querySelector('summary')?.focus()
-            }
-          }}><summary aria-label={`Más acciones para ${item.title}`}>⋯</summary><div>{item.status === 'pending' && <button type="button" disabled={busy} onClick={() => props.onChoose(item)}>Planificar en la agenda</button>}{item.status === 'selected' && <button type="button" disabled={busy} onClick={() => props.onStartEditing(item)}>Planificar en la agenda</button>}<button type="button" onClick={() => props.onDuplicate(item)}>Duplicar</button><button type="button" onClick={() => props.onRemove(item)}><Icon name="trash" size={16}/> Eliminar</button></div></details></div></td>
+          <FloatingMenu><summary aria-label={`Más acciones para ${item.title}`}>⋯</summary><div>{item.status === 'pending' && <button type="button" disabled={busy} onClick={() => props.onChoose(item)}>Planificar en la agenda</button>}{item.status === 'selected' && <button type="button" disabled={busy} onClick={() => props.onStartEditing(item)}>Planificar en la agenda</button>}<button type="button" onClick={() => props.onDuplicate(item)}>Duplicar</button><button type="button" onClick={() => props.onRemove(item)}><Icon name="trash" size={16}/> Eliminar</button></div></FloatingMenu></div></td>
       </tr></Fragment>
     })}</tbody></table></div>
     <div className="cm-list-pagination"><span>Mostrando {current * pageSize + 1}–{Math.min((current + 1) * pageSize, items.length)} de {items.length} contenidos</span><div><button type="button" disabled={current === 0} onClick={() => setPage(current - 1)}>Anterior</button><span>Página {current + 1} de {Math.ceil(items.length / pageSize)}</span><button type="button" disabled={(current + 1) * pageSize >= items.length} onClick={() => setPage(current + 1)}>Siguiente</button></div></div>
