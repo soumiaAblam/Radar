@@ -208,6 +208,9 @@ function Header({ title }: HeaderProps) {
         </div>
       </div>
       <div className="app-header__actions">
+        <button type="button" className="icon-button mobile-preferences" aria-label="Ajustes de visualización" aria-haspopup="dialog" onClick={openSettings}>
+          <Icon name="settings"/>
+        </button>
         <div className="header-popover" ref={bellRef}>
           <button type="button" className="icon-button" data-warning={warning} aria-label={warning ? 'Notificaciones pendientes' : 'Notificaciones'} aria-expanded={openPanel === 'notifications'} onClick={() => togglePanel('notifications')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
@@ -240,11 +243,6 @@ function Header({ title }: HeaderProps) {
               <span>{profile.email}</span>
               <div className="profile-panel__actions">
                 <button type="button" onClick={openProfileEditor}>Editar perfil</button>
-                <button type="button" aria-haspopup="dialog" onClick={() => {
-                  closePanel()
-                  profileRef.current?.querySelector('button')?.focus()
-                  openSettings()
-                }}>Ajustes de visualización</button>
                 <button type="button" className="profile-panel__logout" onClick={signOut}>Cerrar sesión</button>
               </div>
             </section>

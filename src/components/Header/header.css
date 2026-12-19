@@ -3,6 +3,12 @@
 .app-header__actions { display: flex; align-items: center; gap: .55rem; margin-left: auto; }
 .icon-button { display: grid; width: 34px; height: 34px; place-items: center; color: #18325f; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
 .icon-button:hover { background: #eaf3ff; }
+@media (min-width: 781px) {
+  .app-header .mobile-preferences { display: none; }
+}
+@media (max-width: 739px) {
+  .dashboard-shell .app-header .active-account { max-width: calc(100% - 9.5rem); }
+}
 .profile-avatar { display: grid; width: 30px; height: 30px; place-items: center; color: #fff; border-radius: 50%; background: #156fe7; font-size: .78rem; font-weight: 800; }
 .icon-button svg, .profile-avatar svg { width: 1.28rem; height: 1.28rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.9; }
 .header-popover { position: relative; }
