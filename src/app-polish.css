@@ -155,6 +155,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .growth-art > span:nth-of-type(2), .growth-art > circle[fill]:nth-last-child(2) { animation-delay: .48s; }
   .growth-art > span:last-child, .growth-art > circle[fill]:last-child { animation-delay: .83s; }
   .growth-art .growth-tip { animation-delay: 1.29s; }
+  html:not([data-preferences~="motion"]) .welcome-visual.growth-art > span {
+    animation:
+      growth-arrive .48s cubic-bezier(.22,.85,.25,1) var(--arrival, .18s) backwards,
+      login-float 4s ease-in-out calc(var(--arrival, .18s) + .48s) infinite;
+  }
+  .welcome-visual.growth-art > span:nth-of-type(2) { --arrival: .48s; }
+  .welcome-visual.growth-art > span:last-child { --arrival: .83s; }
+  @keyframes login-float {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -10%; }
+  }
   @keyframes growth-draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
   @keyframes growth-arrive { from { opacity: 0; translate: 0 6px; scale: .88 } to { opacity: 1; translate: 0; scale: 1 } }
 }
